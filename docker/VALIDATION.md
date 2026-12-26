@@ -17,7 +17,7 @@
 | --- | --- |
 | 原文件路径、类型/执行位、SHA-256及Git blob | 174 个全部与源提交一致 |
 | Git 原样导入后的改动位置 | 仅 docker/；原代码、前端、包文件、测试和文案未改 |
-| 原生 Linux 全量回归，含新增适配回归 | 501 项：494 PASS，7 条件 SKIP，0 FAIL |
+| 原生 Linux 全量回归，含新增适配回归 | 501 项：495 PASS，6 条件 SKIP，0 FAIL（最终运行提供256MiB共享内存） |
 | 原调度/迁移/监管完整验收脚本 | PASS；包含FIFO、并发、replace、排队预算、超时、停止/崩溃回收 |
 | 实际 Docker 上下文与镜像层 | 根/嵌套的合成 key、p12、pfx、db 文件均未进入 |
 | 实际 bind mount | ro/rw、嵌套只读、UID拒绝、漏挂载全部通过 |
@@ -32,7 +32,7 @@
 | 最终镜像停止 | 退出码0，无本次恢复暂存残留 |
 | 原65MiB跨文件系统恢复补验 | 提供256MiB tmpfs后单独PASS，原文件哈希一致 |
 
-7 个条件跳过分别为：两个非Linux守卫在Linux不适用；一个需要专用trimacl目录；两个需要隔离root mount能力；一个独立UID测试需要root测试runner；一个65MiB用例因默认Docker共享内存只有64MiB而跳过。最后一项已按上表补验。没有修改原测试或取消其检查条件。
+最终6个条件跳过分别为：两个非Linux守卫在Linux不适用；一个需要专用trimacl目录；两个需要隔离root mount能力；一个独立UID测试需要root测试runner。前一轮默认64MiB共享内存还跳过了65MiB用例，已单独补验并在最终完整套件中提供256MiB共享内存后实际通过。没有修改原测试或取消其检查条件。
 
 ## 审阅与修复
 
@@ -46,7 +46,7 @@
 
 真实amd64制品闭环在本机完整x86 Linux内核虚拟机完成。Docker仅监听Unix socket，通过专用SSH密钥转发到当前用户可访问的本地Unix socket；没有Docker TCP控制端口。没有安装fnOS、访问用户PBS、部署真实设备或推送镜像。
 
-x86全系统TCG源码回归为492项：482 PASS、3 FAIL、7 SKIP。失败为 successful_result_waits_for_descendant_reaping、cached next-occurrence calculations remain practical for many daily tasks、real scheduler child admits automatic runs without manual prerequisite or dedicated token scope；原调度脚本另在1秒预算的CLI descendants等待处超时。这些原用例在原生ARM Linux中不改源码全部通过，完整原调度脚本也通过；最终494 PASS/7 SKIP统计来自原生Linux CPU回归。源码测试使用原合成CLI夹具，真实PBS闭环则使用实际amd64 CLI，两者没有混称。
+x86全系统TCG源码回归为492项：482 PASS、3 FAIL、7 SKIP。失败为 successful_result_waits_for_descendant_reaping、cached next-occurrence calculations remain practical for many daily tasks、real scheduler child admits automatic runs without manual prerequisite or dedicated token scope；原调度脚本另在1秒预算的CLI descendants等待处超时。这些原用例在原生ARM Linux中不改源码全部通过，完整原调度脚本也通过；最终495 PASS/6 SKIP统计来自原生Linux CPU回归。源码测试使用原合成CLI夹具，真实PBS闭环则使用实际amd64 CLI，两者没有混称。
 
 第一版生产制品仅支持linux/amd64，尚不声称原生ARM生产支持或兼容所有历史Linux内核。
 
