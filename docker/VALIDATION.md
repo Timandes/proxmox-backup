@@ -5,9 +5,9 @@
 ## 最终制品
 
 - 本机镜像：`proxmox-backup:local`，linux/amd64。
-- 构建引擎中的镜像 ID：`sha256:4183740ef699a35406b09bcef0e8ed61b33fad16fb0e241dfab84a980c8954e8`。
-- 本机 x86 Linux 测试引擎加载后的 ID：`sha256:ee3a19fb192381c080104d2309ecfd2845d1633b694b6384a4772c1ce4898037`。Docker 29→26 加载时 config 归一化导致 ID 不同，RootFS diff ID 一致。
-- Node.js 22.24.0，PBS CLI 4.0.11-1；包和二进制 SHA-256 与 cli.lock.json 一致。
+- 构建引擎中的镜像 ID：`sha256:f3f78ebd902c35286f33e3df08d18b2d8e3ff127644c2f4d9ec2fe3352b1b051`。
+- 本机 x86 Linux 测试引擎加载后的 ID：`sha256:cca191954973ea21eba8faeda1ef4bbc7335ccabd6c926243d9f5c83a63fa4a0`。Docker 29→26 加载时 config 归一化导致 ID 不同，RootFS diff ID 一致。
+- 镜像内置 tini init，直接docker run无需额外 --init；Node.js 22.24.0，PBS CLI 4.0.11-1；包和二进制 SHA-256 与 cli.lock.json 一致。
 - 真实隔离 PBS 服务版本：4.2.16-3。
 - 镜像生成 docker/build-artifacts.json，校验原文件、当前 Docker 可执行模块/构建与测试配置、四个原生程序和 CLI。宿主 check-image.mjs 同时比较当前工作区；人类说明文档不参与运行版本核对。
 
@@ -24,6 +24,7 @@
 | 实际私有数据别名挂载 | 来源包含 /data 的宿主目录时，启动前拒绝 |
 | 调度器健康、端口冲突、初始化 SIGTERM | 对应失败回归修复后通过，清理释放锁 |
 | 系统CA | 默认 OpenSSL bundle 路径及全部哈希证书链接可读 |
+| 不带 --init 的直接启动 | 真实CLI监管正常，停止退出码0；不改原PID1防护 |
 | 真实 PBS 连接与备份 | 固定CLI、只读挂载来源，成功 |
 | 真实跨文件系统恢复 | 文本、二进制、中文路径文件 SHA-256 一致 |
 | 同名恢复 | target_exists，既有文件不变 |
@@ -36,7 +37,7 @@
 
 ## 审阅与修复
 
-完成一次独立全分支审阅。两个Critical（构建私有文件、实际挂载来源重叠）和三个Important（假健康、初始化停止、旧镜像验收）均只在docker/修复，新增回归先复现失败再验证通过。实际镜像层与真实bind检查也已完成。最终设施检查另复现并补全了系统CA路径。按执行流程未做第二次审阅，修复结论依据回归及最终制品验证。
+完成一次独立全分支审阅。两个Critical（构建私有文件、实际挂载来源重叠）和三个Important（假健康、初始化停止、旧镜像验收）均只在docker/修复，新增回归先复现失败再验证通过。实际镜像层与真实bind检查也已完成。最终设施检查另复现并补全了系统CA路径，以及原监管器的父进程PID1限制；镜像内置tini并通过不带 --init 的直接运行验收，随后真实PBS闭环再次通过。按执行流程未做第二次审阅，修复结论依据回归及最终制品验证。
 
 保留的一项Minor测试缺口：没有新增针对授权服务超过4096字节请求体的专项回归；现有私有socket服务已经实施4096字节上限，正常原协议和错误token/UID/未知接口均已测试。
 
