@@ -1,0 +1,29 @@
+#!/bin/sh
+# Only for disposable, isolated local acceptance. Never use these test credentials on real PBS.
+set -eu
+mkdir -p /run/proxmox-backup /run/proxmox-backup/lock /backup
+chown backup:backup /run/proxmox-backup /run/proxmox-backup/lock /backup
+proxmox-backup-manager cert update --force >/dev/null
+mkdir -p /fixture
+cp /etc/proxmox-backup/proxy.pem /fixture/proxy.pem
+chmod 0644 /fixture/proxy.pem
+/usr/lib/x86_64-linux-gnu/proxmox-backup/proxmox-backup-api &
+api_pid=$!
+runuser -u backup -- /usr/lib/x86_64-linux-gnu/proxmox-backup/proxmox-backup-proxy &
+proxy_pid=$!
+stop() { kill "$proxy_pid" "$api_pid" 2>/dev/null || true; wait "$proxy_pid" "$api_pid" 2>/dev/null || true; }
+trap stop INT TERM EXIT
+attempt=0
+until curl --fail --silent --cacert /etc/proxmox-backup/proxy.pem https://pbs:8007/ >/dev/null; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 60 ]; then exit 1; fi
+  sleep 1
+done
+if ! proxmox-backup-manager datastore list --output-format json | grep -q '"name":"acceptance"'; then
+  proxmox-backup-manager datastore create acceptance /backup >/dev/null
+fi
+proxmox-backup-manager user create acceptance@pbs --enable true --password local-isolated-acceptance-password >/dev/null
+proxmox-backup-manager acl update /datastore/acceptance DatastoreAdmin --auth-id acceptance@pbs >/dev/null
+touch /run/pb-acceptance-ready
+while kill -0 "$api_pid" 2>/dev/null && kill -0 "$proxy_pid" 2>/dev/null; do sleep 1; done
+exit 1

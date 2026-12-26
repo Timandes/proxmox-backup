@@ -1,0 +1,30 @@
+services:
+  proxmox-backup:
+    image: proxmox-backup:local
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    user: "${PB_UID:-1000}:${PB_GID:-1000}"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    ports:
+      - "${PB_BIND_ADDRESS:-127.0.0.1}:${PB_HOST_PORT:-4173}:4173"
+    volumes:
+      - type: bind
+        source: "${PB_DATA_PATH:-/srv/proxmox-backup/data}"
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PB_SOURCE_PATH:-/srv/proxmox-backup/source}"
+        target: /shares/source
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PB_RESTORE_PATH:-/srv/proxmox-backup/restore}"
+        target: /shares/restore
+        bind:
+          create_host_path: false

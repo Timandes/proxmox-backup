@@ -1,0 +1,12 @@
+{
+  "package": "proxmox-backup-client-static",
+  "version": "4.0.11-1",
+  "architecture": "amd64",
+  "url": "https://download.proxmox.com/debian/pbs-client/dists/trixie/main/binary-amd64/proxmox-backup-client-static_4.0.11-1_amd64.deb",
+  "package_sha256": "c290650da2591c559bbc4f013dda1677a970d2ffe02ae0a0958723f2b4bae121",
+  "binary_sha256": "98015fb734bf4ab6c46d110bda6016fdd9de68cd174058c105a5fbd549ac086b",
+  "source_package": "rust-proxmox-backup",
+  "source_commit": "47eda6ec591aafceaf836e1f477c09e48c5b71c7",
+  "source_repository": "https://git.proxmox.com/?p=proxmox-backup.git",
+  "license": "AGPL-3.0-or-later"
+}

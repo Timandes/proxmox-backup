@@ -1,0 +1,14 @@
+.git
+.superpowers
+.worktrees
+node_modules
+bin
+dist
+dist-fnos
+docker/.local
+**/.DS_Store
+**/.env
+**/.env.*
+**/*.sqlite
+**/*.sqlite-*
+**/*.tar

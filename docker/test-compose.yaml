@@ -1,0 +1,70 @@
+services:
+  prepare:
+    image: node:22-bookworm-slim
+    platform: linux/amd64
+    user: "0:0"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        node -e "const fs=require('fs'); fs.mkdirSync('/source/nested',{recursive:true}); fs.writeFileSync('/source/alpha.txt','Docker PBS acceptance\\n'); fs.writeFileSync('/source/binary.bin',Buffer.from(Array.from({length:4096},(_,i)=>i%256))); fs.writeFileSync('/source/nested/中文.txt','本机容器备份恢复验证\\n');"
+        chown -R 1000:1000 /data /source /restore /results
+        chmod 0700 /data
+    volumes:
+      - app-data:/data
+      - source:/source
+      - restore:/restore
+      - results:/results
+  pbs:
+    image: proxmox-backup:acceptance-pbs
+    platform: linux/amd64
+    hostname: pbs
+    init: true
+    stop_grace_period: 30s
+    tmpfs:
+      - /run:size=64m,mode=0755
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    volumes:
+      - pbs-data:/backup
+      - certs:/fixture
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /run/pb-acceptance-ready && curl --fail --silent --cacert /etc/proxmox-backup/proxy.pem https://pbs:8007/ >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  app:
+    image: proxmox-backup:local
+    platform: linux/amd64
+    user: "1000:1000"
+    init: true
+    stop_grace_period: 45s
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    volumes:
+      - app-data:/data
+      - source:/shares/source:ro
+      - restore:/shares/restore
+  verify:
+    image: proxmox-backup:local
+    platform: linux/amd64
+    user: "1000:1000"
+    entrypoint: ["node", "docker/tests/acceptance.mjs"]
+    depends_on:
+      app:
+        condition: service_healthy
+      pbs:
+        condition: service_healthy
+    volumes:
+      - source:/fixture/source:ro
+      - restore:/fixture/restore:ro
+      - certs:/fixture/certs:ro
+      - results:/fixture/results
+volumes:
+  app-data:
+  source:
+  restore:
+  results:
+  pbs-data:
+  certs:
