@@ -1,0 +1,876 @@
+{
+  "repository": "https://github.com/Timandes/fnos-proxmox-backup",
+  "commit": "4cba8d1d06b188ad312ae096d415731d1d0bc3db",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "mode": "100644",
+      "sha256": "71fd31a12691dd11441627223b3507e084520405b60c12c25ae7ef0d0fd809de"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "sha256": "96dce0525e245976ebebd41ba977248255c692af860039c0984c73f89fdee75b"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "mode": "100644",
+      "sha256": "42906ca0048c341f10515e1f3df53e6bf37f73ce522687e3b0b22b36d2058d83"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "sha256": "af1a7df3113a155c6e0a6a2c22d53d3c939bcdb2dc2ee10bf826633ce5e1e831"
+    },
+    {
+      "path": "design/proxmox-backup-mockup.svg",
+      "mode": "100644",
+      "sha256": "9eba7284dfadbb1f37260247d5b4b9d9a6b1ccb6b0deea9876ca4dbe65a23f2e"
+    },
+    {
+      "path": "docs/0.2.2-real-device-acceptance.md",
+      "mode": "100644",
+      "sha256": "b0d69c9ff29420ea6271181561929259e564c6d31a0aaa20d5041696fecca8d3"
+    },
+    {
+      "path": "docs/0.3.0-target-lifecycle-acceptance.md",
+      "mode": "100644",
+      "sha256": "aecaee3def2821c4f5f10b4e804200b180233070b1ea1626dde56cdb31306ef8"
+    },
+    {
+      "path": "docs/0.3.2-http-acceptance.md",
+      "mode": "100644",
+      "sha256": "04949518a2842b047c8fb98d7797fd75de61ea91ff2b6eff995f5ad7a44715fa"
+    },
+    {
+      "path": "docs/0.3.3-authorized-shares-acceptance.md",
+      "mode": "100644",
+      "sha256": "e4b9eeec76cded8d3a308d5fa3588b947401088e0058345293612c48894762bc"
+    },
+    {
+      "path": "docs/0.3.4-cross-filesystem-acceptance.md",
+      "mode": "100644",
+      "sha256": "ade8e0dfe9f0fdc758a3e4aa63c34e290cb2d375160a9c1a1c4c9c361be7af7c"
+    },
+    {
+      "path": "docs/0.3.5-forms-and-size-acceptance.md",
+      "mode": "100644",
+      "sha256": "10199c609ab848954aeb1ae3a7172b3afb7bc252628c29eb2f6fa31e103ee67b"
+    },
+    {
+      "path": "docs/application-scheduling-acceptance.md",
+      "mode": "100644",
+      "sha256": "4fe3c46ade03208d22faf327d55b1b149fe41d6cf1a34ad589337a23c2a8bb28"
+    },
+    {
+      "path": "docs/first-version-integrated-acceptance.md",
+      "mode": "100644",
+      "sha256": "09df51a0002ddf70c5772b4d0d991ffbd74f16e81ef383b8a4ecb0b854b6de11"
+    },
+    {
+      "path": "docs/history-reinstall-compatibility.md",
+      "mode": "100644",
+      "sha256": "8c767dfcc1fc71ceaf827eb5bd9bb98ab9b5ad84cbf262a32414d71e6f5cc1e3"
+    },
+    {
+      "path": "docs/manual-workflow-acceptance.md",
+      "mode": "100644",
+      "sha256": "3f548dea6011ba5da8c9ab333fb8412c12fd0e0bb471f1ba22be79aa1a23ab31"
+    },
+    {
+      "path": "docs/proxmox-backup-spec.md",
+      "mode": "100644",
+      "sha256": "198054ab2711f6499598e48226f25d44fdb9162527c2048ee30e62ebf5e1e5a7"
+    },
+    {
+      "path": "docs/publication-review-2026-12-20.md",
+      "mode": "100644",
+      "sha256": "fff2d72e1370d9e0699ac21a61440c693d04827b68fb75b3cf2b54bc3601c1c9"
+    },
+    {
+      "path": "docs/release/0.1.0.md",
+      "mode": "100644",
+      "sha256": "267b6c270b90b38d79f2fe847bda636657f636e4be6f8c1bf1424e56c2a2d834"
+    },
+    {
+      "path": "docs/release/0.2.0.md",
+      "mode": "100644",
+      "sha256": "7e554c3029a774b98e512e985ef0c0b7e7c9c5f00c2671b6d836602d54caae5b"
+    },
+    {
+      "path": "docs/release/0.2.0/01-tasks.png",
+      "mode": "100644",
+      "sha256": "b82556b44476279cee8376d5798031c37bbdbc7ae58601c36cdf965aa62e66a5"
+    },
+    {
+      "path": "docs/release/0.2.0/02-schedule.png",
+      "mode": "100644",
+      "sha256": "799c8ed02a849473be02c8a97ecc03d49083816d3c283d1d04a223f880166612"
+    },
+    {
+      "path": "docs/release/0.2.0/03-execution.png",
+      "mode": "100644",
+      "sha256": "84e56cc9a5fe48d9837056fddca559cf9c37abee3b751f67878b57cd4793b3be"
+    },
+    {
+      "path": "docs/release/0.2.0/04-settings.png",
+      "mode": "100644",
+      "sha256": "f55ca872dc160ae0cbded42aaa3b1551f7e8a1d26e6c7a0e8626d600ec345e3b"
+    },
+    {
+      "path": "docs/release/0.2.0/README.md",
+      "mode": "100644",
+      "sha256": "91980a6801b0796c3cd70eaa19ab808b0a7016292bd807ec38032bdd565a2566"
+    },
+    {
+      "path": "docs/release/0.2.1.md",
+      "mode": "100644",
+      "sha256": "d3db3aca475cf10c2d061281a10f74452d764a1a258f82374fd9b34feb461b6f"
+    },
+    {
+      "path": "docs/saved-task-editing-acceptance.md",
+      "mode": "100644",
+      "sha256": "6b74873a8aad930544e0ceceed89e471c646363c9e29256894a225e5dfda31db"
+    },
+    {
+      "path": "docs/superpowers/demos/2026-12-12-scheduling-ui-demo.html",
+      "mode": "100644",
+      "sha256": "eed73421309d3fced847cbca43c38b26614ef364c116f708196ef30602716711"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-06-connection-umask.md",
+      "mode": "100644",
+      "sha256": "5b61cf14094d284ea1d46e04ca873a3cd1cb264bf486369234876a50ab15c179"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-06-first-version-integrated.md",
+      "mode": "100644",
+      "sha256": "4dd323b818a3d2de31a6291187083c5df2485ecf878f29ca3a6452126684aff6"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-06-manual-workflow.md",
+      "mode": "100644",
+      "sha256": "6903eab2740f5965c7b243a7f6edce76ae4f43ef17859734bdd27003b0688f92"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-06-saved-task-editing.md",
+      "mode": "100644",
+      "sha256": "5fece2e1570abafcf6ac38703f8820f533f93c736fde802879847c39373084b5"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-06-ui-redesign.md",
+      "mode": "100644",
+      "sha256": "1a68f87bda65eeee69dc60437aa3d9e3c00eed0d46271ef0ca9f983a90bff196"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-07-target-lifecycle.md",
+      "mode": "100644",
+      "sha256": "220fcb6c1e75fdc5c973651c7634aed8f585e90068749155fc8a5edba5c1262b"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-08-cross-filesystem-restore.md",
+      "mode": "100644",
+      "sha256": "f128c628ba042364d3783c4c9e82ba5d2aacacd35ad25d2b9e23d59b3be97e8e"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-08-form-defaults-and-data-size.md",
+      "mode": "100644",
+      "sha256": "59f1634cc604d9490771719be77512c8ee7118741694a14b637c8120336320b4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-08-http-management.md",
+      "mode": "100644",
+      "sha256": "e68ade6283741ffe5972510f6f8c7aafc3046edd03d9846092dadcc78757e4c6"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-11-release-0.1.0.md",
+      "mode": "100644",
+      "sha256": "7a8f3eb68d2b8a9fc111d8af612e8c7b70ccf00f96725f65e175fbb40bac88b1"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-19-application-scheduling.md",
+      "mode": "100644",
+      "sha256": "ab51bd7dbd1c2c2a74bea974a7c34d732dec9cd019106c65663a232f63c04690"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-06-manual-workflow-design.md",
+      "mode": "100644",
+      "sha256": "8584ddae1bc46ab688da304c5525d97ba111c5c170ed3d3e8a9c027a9447a5b5"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-06-ui-redesign-design.md",
+      "mode": "100644",
+      "sha256": "7fa8181fad76430fcf0a503fb2c3bc4f68a97eabc4c7bac0950adc803c5b060b"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-07-target-lifecycle-design.md",
+      "mode": "100644",
+      "sha256": "3d975dd0cbca70890299fbda48a512f4a7eec9c71a29a6fb1c299a01bf75bcd7"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-08-cross-filesystem-restore-design.md",
+      "mode": "100644",
+      "sha256": "130536f0c06be5661cb239a8654bca73d75733bf7c2c69529514c89b48c6ee71"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-08-form-defaults-and-data-size-design.md",
+      "mode": "100644",
+      "sha256": "8394ad09aa7dd74c4ade9e7d605689597ab7b1097f9566c31a14475a3bc78fdf"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-08-http-management-design.md",
+      "mode": "100644",
+      "sha256": "ceb5b9f9ff49c5a48dc463711ba65bf28fa6632776f835060fc57cb7f46700e5"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-11-release-0.1.0-design.md",
+      "mode": "100644",
+      "sha256": "710fee03194793f9a4fcb23c2b9830a5dd1f34e12f358e3d7d72fe3466836e2c"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-12-application-scheduling-design.md",
+      "mode": "100644",
+      "sha256": "69237a6b2785922c0ca3666582c880abf7971182ee48894ef5190536f3145598"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-12-scheduling-data-model.md",
+      "mode": "100644",
+      "sha256": "5ef28a4ba9678d8b02a528cee9f071bf4308554b5a1841724d45f08368ebe07f"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-12-scheduling-schema-v2-draft.sql",
+      "mode": "100644",
+      "sha256": "fa371fb119de6f8971d79b1bba7e39d77976ad2e46d3e28db34a271dd55b22ad"
+    },
+    {
+      "path": "docs/ui-redesign-acceptance.md",
+      "mode": "100644",
+      "sha256": "3fc11a0bfe8460127d9abcb58b1165b40a8a896c4227d61a9ec9288258b0dbea"
+    },
+    {
+      "path": "index.html",
+      "mode": "100644",
+      "sha256": "ae2a2843064dcdd6f3141d63c369b29f84893fb06cb07618b1e241ecf997ad25"
+    },
+    {
+      "path": "native/pb-cleanup.c",
+      "mode": "100644",
+      "sha256": "ccc5e7799ccc8c0fe7841f63c1f343594f81ac340886dfe6f9cc8cb693600205"
+    },
+    {
+      "path": "native/pb-cli.c",
+      "mode": "100644",
+      "sha256": "4a4f8a89d7a35f4659ad20a88bea71fe20b55addaf588810324d2c5177709fd8"
+    },
+    {
+      "path": "native/pb-publish.c",
+      "mode": "100644",
+      "sha256": "f9d8e7581fece334cbb8df87c0b863dbd6cb2f5e6a17161e704bcd6e315758e7"
+    },
+    {
+      "path": "native/pb-run.c",
+      "mode": "100644",
+      "sha256": "a00d9130fe4379d07e48e28b5fa5474b6b6216a326c0ca8c1c045e61264c62b8"
+    },
+    {
+      "path": "package-lock.json",
+      "mode": "100644",
+      "sha256": "5ec995de4eef1167cfcf5fd3a5e8c94f57f12e91622e16cef1fe9273412772d6"
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "sha256": "0e25a78511a2f001668d71eceb6768a633342464b6ef7f8b184131418ce982c8"
+    },
+    {
+      "path": "packages/proxmox-backup/app/ui/config",
+      "mode": "100644",
+      "sha256": "87a8df818062a68e930b80f725aab51a12943b742a00efdce77801b7fdeac8ab"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/config_callback",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/config_init",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/install_callback",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/install_init",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/main",
+      "mode": "100755",
+      "sha256": "73f5e020f8616cecdb4b4e3002137e220c1cb8bc10e4214469d4c39fdb2c4ee0"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/uninstall_callback",
+      "mode": "100755",
+      "sha256": "fd0fc3ef1d51410009590a7928b104bbbce8bfa77d9137d8540c28215e442141"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/uninstall_init",
+      "mode": "100755",
+      "sha256": "00f4b4690e3e98e6e50e306a82af02c0b9e8b0e9ed0a4227176cad403b30cb33"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/upgrade_callback",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/cmd/upgrade_init",
+      "mode": "100755",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "path": "packages/proxmox-backup/config/privilege",
+      "mode": "100644",
+      "sha256": "d84948fe4bc7ebf8199f84fc855fee4c5fd0f0bdf492da391bcca24d9508fc98"
+    },
+    {
+      "path": "packages/proxmox-backup/config/resource",
+      "mode": "100644",
+      "sha256": "73734ad82421d0e67f3662fedc15082983e0d91844ad50c8dfbbbda4a06d94f9"
+    },
+    {
+      "path": "packages/proxmox-backup/manifest",
+      "mode": "100644",
+      "sha256": "ff9880b1b8f3035ea35f6569de0e91da1b17aef76029217935d4e8f60c2024b7"
+    },
+    {
+      "path": "packages/proxmox-backup/wizard/uninstall",
+      "mode": "100644",
+      "sha256": "24e1e0208de03f435dfdffec7124a1a1cb1e7fbf9afea7b82312619272c26062"
+    },
+    {
+      "path": "proxmox-backup-app-ui.test.mjs",
+      "mode": "100644",
+      "sha256": "5d4f693bd3fb42ca616a347db26e8d494db5cf4d9ea3543d0237fcf7a819c7bb"
+    },
+    {
+      "path": "proxmox-backup-automation-ui.test.mjs",
+      "mode": "100644",
+      "sha256": "e4f99a320097fe778538fc3069c95fb51868eef9214e7b5da6b2b35f88634926"
+    },
+    {
+      "path": "proxmox-backup-cli.mjs",
+      "mode": "100644",
+      "sha256": "a9c816d161b173e7e82a2ea5918a41a332245e0abd6fc72cef4eb976b4576677"
+    },
+    {
+      "path": "proxmox-backup-cli.test.mjs",
+      "mode": "100644",
+      "sha256": "864203dff213de2c22bf75e7cc7a04e8903ba58f84d0e3a941836012348e615a"
+    },
+    {
+      "path": "proxmox-backup-connection.mjs",
+      "mode": "100644",
+      "sha256": "194b41311fc68d6730791cc6145fd36a0532bc60d6032e1b4200cd959d905829"
+    },
+    {
+      "path": "proxmox-backup-connection.test.mjs",
+      "mode": "100644",
+      "sha256": "142cee36e95842b57349c7e003898d13132c5c27c77bb01fc555ab01c035741c"
+    },
+    {
+      "path": "proxmox-backup-credentials.mjs",
+      "mode": "100644",
+      "sha256": "03706d789e2e408ebe29e5026cba6a9d2af596ee16918e229030e18468e07f59"
+    },
+    {
+      "path": "proxmox-backup-credentials.test.mjs",
+      "mode": "100644",
+      "sha256": "64d7a8c9570c56e0872365dc598a1a271d6a107c58f85454a7bc8ffe13a39a98"
+    },
+    {
+      "path": "proxmox-backup-cron-adapter.mjs",
+      "mode": "100644",
+      "sha256": "2ba9beabf16c200f1c976d4bd324b6ede3124c3bf8b4422391ff45e0d5003b1f"
+    },
+    {
+      "path": "proxmox-backup-cron-adapter.test.mjs",
+      "mode": "100644",
+      "sha256": "90db4068a535f113df04ac40e84b19e17e66809cd46b7b30210c1e1832d2d27e"
+    },
+    {
+      "path": "proxmox-backup-errors.mjs",
+      "mode": "100644",
+      "sha256": "1704e5a5b1dfa22360e74a420068456292a011875069d8bc523fb27d5ea5885d"
+    },
+    {
+      "path": "proxmox-backup-errors.test.mjs",
+      "mode": "100644",
+      "sha256": "247c678b67872b08992c6e6d1a3c598e408dc0bfbc13a9d8cdb66a41dff99a52"
+    },
+    {
+      "path": "proxmox-backup-executor.mjs",
+      "mode": "100644",
+      "sha256": "2299a66e87ac543e110a69efe7a92415fa3bffea8f733d256118c76909f7146c"
+    },
+    {
+      "path": "proxmox-backup-executor.test.mjs",
+      "mode": "100644",
+      "sha256": "368c4cca5ce34f61c10c2488ce134420453769bef735de8734411fe745ec858b"
+    },
+    {
+      "path": "proxmox-backup-files.mjs",
+      "mode": "100644",
+      "sha256": "26565662c5ee9aaf5a18125d16319ae44ddb0cbba4054f30fb4ba2d9d20632e2"
+    },
+    {
+      "path": "proxmox-backup-files.test.mjs",
+      "mode": "100644",
+      "sha256": "c75f557a2fb20cec52cdb79d7057b545e09510b588e43fa00a40e1e0d6e3bcbb"
+    },
+    {
+      "path": "proxmox-backup-gateway.mjs",
+      "mode": "100644",
+      "sha256": "5a2726601a69f07e4f055ee1197e5c062f522d997cd9e0888ac937cac4bb7738"
+    },
+    {
+      "path": "proxmox-backup-gateway.test.mjs",
+      "mode": "100644",
+      "sha256": "f5f7b9528ff46d7cd7c5b3a91a84a6e81d4915e5c497b218e6bf178c8e4531b3"
+    },
+    {
+      "path": "proxmox-backup-history.mjs",
+      "mode": "100644",
+      "sha256": "6f80c3085ebe6f20e3536f34d6b69ccddcc5b50e6d8edfd1b0006a335f208bca"
+    },
+    {
+      "path": "proxmox-backup-history.test.mjs",
+      "mode": "100644",
+      "sha256": "9ac91f84520e47f3cf61a4a6a1b1b3a92b0a7967fdca9aa66bb6003a2b81834e"
+    },
+    {
+      "path": "proxmox-backup-lifecycle.mjs",
+      "mode": "100644",
+      "sha256": "2b649189c4d92a86c03ad97c56ff66cb9e91da5feddc0c182e546fcdc2ebe500"
+    },
+    {
+      "path": "proxmox-backup-lifecycle.test.mjs",
+      "mode": "100644",
+      "sha256": "1d11885c91e73138f635e1606e6487136b033f6cf38a5bac55b6d15412ad2752"
+    },
+    {
+      "path": "proxmox-backup-migration.mjs",
+      "mode": "100644",
+      "sha256": "7125645b31df4c63377243b7cefae65e3f3b3ff1eb7d334fe4a954e85b9d7e2b"
+    },
+    {
+      "path": "proxmox-backup-migration.test.mjs",
+      "mode": "100644",
+      "sha256": "a80deaf40ed184941c554960012293361547204d5ce5f364f959d8d9b86dc388"
+    },
+    {
+      "path": "proxmox-backup-model.mjs",
+      "mode": "100644",
+      "sha256": "6fc97fc5401b5ee6f9d0fe37f61ee8e9f8c1d97d72d0570456171b876592a58f"
+    },
+    {
+      "path": "proxmox-backup-model.test.mjs",
+      "mode": "100644",
+      "sha256": "ab8f69e47ff2783274f78c19195ffc858d8f95db63a9e3a859dd8d1a10768814"
+    },
+    {
+      "path": "proxmox-backup-native-abi.test.mjs",
+      "mode": "100644",
+      "sha256": "b85588343395e777a0f3c7669df3733e0c38cc828958fbc9ee0b622c605685f3"
+    },
+    {
+      "path": "proxmox-backup-operations.mjs",
+      "mode": "100644",
+      "sha256": "1db1674cb6c3845bb52482a36fe44d973d5aa67355aaa4578da5955a9fe74d28"
+    },
+    {
+      "path": "proxmox-backup-operations.test.mjs",
+      "mode": "100644",
+      "sha256": "8635029e2936a8a2f1dec955aad2c4a45128ebd8cf894576ef002212b66417ad"
+    },
+    {
+      "path": "proxmox-backup-process.mjs",
+      "mode": "100644",
+      "sha256": "74b749aee83a9b897d68943f73e31f5a8b72bf13eb24457c7e5a0e8bcc4e959c"
+    },
+    {
+      "path": "proxmox-backup-process.test.mjs",
+      "mode": "100644",
+      "sha256": "16c3ab230e1d593cb96251865e31d4455e3dd2d3589510fc474a48c063b45fb9"
+    },
+    {
+      "path": "proxmox-backup-publication-cleanup.test.mjs",
+      "mode": "100644",
+      "sha256": "d36c79918a5af5f7dc722dc8aaab6c027806d80fba7b1dba5394056912199bd9"
+    },
+    {
+      "path": "proxmox-backup-query-worker.mjs",
+      "mode": "100644",
+      "sha256": "c1fd943566c76b2b118b9b7914bdfce8bf593cb008ab2f8a9ad2e9869e0349dd"
+    },
+    {
+      "path": "proxmox-backup-query.mjs",
+      "mode": "100644",
+      "sha256": "28e2c8971bd48262da6ea4d97359596caf8e11aeb39c6e911699202c2e9fe80e"
+    },
+    {
+      "path": "proxmox-backup-query.test.mjs",
+      "mode": "100644",
+      "sha256": "6063b25aa2c56000750207c83a767d52362d7edd8690cadb9f1a059ae228e20c"
+    },
+    {
+      "path": "proxmox-backup-run-process.mjs",
+      "mode": "100644",
+      "sha256": "6e5f8b4025192d6725ca1054bba81d1e8e555a9e12a249864c64e9d9bba0d230"
+    },
+    {
+      "path": "proxmox-backup-run-process.test.mjs",
+      "mode": "100644",
+      "sha256": "af3ae2e1eb6200ebf6475b8708acf6b821d6265f09df1aabe733244f003c083a"
+    },
+    {
+      "path": "proxmox-backup-run-store.mjs",
+      "mode": "100644",
+      "sha256": "a6dd0ecef6d18e0ce1b1f44b95ee58157048f38d4e6818237023f58ce6988acc"
+    },
+    {
+      "path": "proxmox-backup-run-store.test.mjs",
+      "mode": "100644",
+      "sha256": "4b4030f36896b1e560c32708edf76d7cfa5bac31aa083c36233ea52cad069945"
+    },
+    {
+      "path": "proxmox-backup-run-worker.mjs",
+      "mode": "100644",
+      "sha256": "7e3de5e30cedab511f4060508cce144298bd7686cd6fe0ba24758d28e6b87188"
+    },
+    {
+      "path": "proxmox-backup-schedule.mjs",
+      "mode": "100644",
+      "sha256": "295ff6e12f643ac8adc6c4fcbfcb8717a52b297365d988a5dd8a9dd7ee49616f"
+    },
+    {
+      "path": "proxmox-backup-schedule.test.mjs",
+      "mode": "100644",
+      "sha256": "f19e7e6e86e6cec30b3d371dae75e08fe9c2c6159225d362c61b88796a5a0513"
+    },
+    {
+      "path": "proxmox-backup-scheduler-integration.test.mjs",
+      "mode": "100644",
+      "sha256": "9424a14282ed1cb175c86138febee858d91f037dc4087b4ad88123d09ef48b00"
+    },
+    {
+      "path": "proxmox-backup-scheduler-process.mjs",
+      "mode": "100644",
+      "sha256": "d070ab33e9c4048c27cd3d7009e395693d31f219b5f38c5148737aba9b17f8e5"
+    },
+    {
+      "path": "proxmox-backup-scheduler.mjs",
+      "mode": "100644",
+      "sha256": "9be3c7a235d658c7487c5cde75efaa29c9b15a415d39beff3585de17ffbcddaa"
+    },
+    {
+      "path": "proxmox-backup-scheduler.test.mjs",
+      "mode": "100644",
+      "sha256": "8f63c8de3be1815f752d6c82e1951c4a7c046afb8b786ea2f475ba97b7d8ff4e"
+    },
+    {
+      "path": "proxmox-backup-scheduling-ui.test.mjs",
+      "mode": "100644",
+      "sha256": "2fb3e3623d5857bad91252ed137a5d7bf492d9fd4391a472bcb2fe284dc70e33"
+    },
+    {
+      "path": "proxmox-backup-schema.mjs",
+      "mode": "100644",
+      "sha256": "7e3c9ea0b833f9cd430f3cae868bba563a56c99db92007291224cd7a93ba24ee"
+    },
+    {
+      "path": "proxmox-backup-server-link.test.mjs",
+      "mode": "100644",
+      "sha256": "50e84a674cff63f897df903ebc97b860e1c6b373c5614f8f7f538dc6b8865871"
+    },
+    {
+      "path": "proxmox-backup-server.mjs",
+      "mode": "100644",
+      "sha256": "f46dc87cee36976a1af4d5b86a9a49ef11932dfa6f42b8e7379756c5229bd475"
+    },
+    {
+      "path": "proxmox-backup-server.test.mjs",
+      "mode": "100644",
+      "sha256": "f2b028aaf42e02c5d1b6adca85e3f5986cf1b4876888e07892f15979b2f8b748"
+    },
+    {
+      "path": "proxmox-backup-service.mjs",
+      "mode": "100644",
+      "sha256": "3b8eef808b931a94a9fc4d49da88871e7e4604fc24140c01bcafc179ce52a477"
+    },
+    {
+      "path": "proxmox-backup-service.test.mjs",
+      "mode": "100644",
+      "sha256": "f5d5838c9966ed54164debe5a8a9a5674aaa509adb21fe561f6f788a27844d3c"
+    },
+    {
+      "path": "proxmox-backup-shares.mjs",
+      "mode": "100644",
+      "sha256": "f87e1c42d811e7f6b83877ee2550ff89055c306f3cd1672ae3b70899f0e509cd"
+    },
+    {
+      "path": "proxmox-backup-shares.test.mjs",
+      "mode": "100644",
+      "sha256": "c5d019cb378512e487469e7f8af1eaa117ac3e47bd6d4a8254850d30f98e9f36"
+    },
+    {
+      "path": "proxmox-backup-space.mjs",
+      "mode": "100644",
+      "sha256": "e2515e2f604dfabc65fb4751df9402a83add08c885ac33e806b88f70760854f4"
+    },
+    {
+      "path": "proxmox-backup-space.test.mjs",
+      "mode": "100644",
+      "sha256": "e6aea2f2eddea0865ae63782328f5651b896016a8b1888a5f181bd31bc7f4e2e"
+    },
+    {
+      "path": "proxmox-backup-state-safety.test.mjs",
+      "mode": "100644",
+      "sha256": "093e529024143cc62847ad58c7ea616482a53e8ea3d5a034e495ebf97ac842fe"
+    },
+    {
+      "path": "proxmox-backup-store-upgrade.mjs",
+      "mode": "100644",
+      "sha256": "558e3819fed5bfbbfa96ddebe5b3610129a098efa80afb51c2cdb0b08ed58810"
+    },
+    {
+      "path": "proxmox-backup-store-upgrade.test.mjs",
+      "mode": "100644",
+      "sha256": "cc3343aca74ce7f9e95579b5d494dbc45e01a03fadb3c83580e5e1352c226cd3"
+    },
+    {
+      "path": "proxmox-backup-store.mjs",
+      "mode": "100644",
+      "sha256": "c617d7554025479655a41fe3bf8007252c70a3d76bdc575db5d33a1dfceb59d0"
+    },
+    {
+      "path": "proxmox-backup-store.test.mjs",
+      "mode": "100644",
+      "sha256": "730e72228fcf1acaef32e8dba2b51709eebd9d3ef6c30552c46609b2e3508cbc"
+    },
+    {
+      "path": "proxmox-backup-targets-gateway.test.mjs",
+      "mode": "100644",
+      "sha256": "78a2acb167db3453f3be8c9af7563ebc4210899d125669ebd38de4eb4560591d"
+    },
+    {
+      "path": "proxmox-backup-targets.test.mjs",
+      "mode": "100644",
+      "sha256": "600ab0b2ff6f7a4e697c2d62bedd46b3114253abc0401823583f22344d4ac3b3"
+    },
+    {
+      "path": "proxmox-backup-task-revision.mjs",
+      "mode": "100644",
+      "sha256": "4d4714934bd5ab65fa70ad6d4835896730a977ab745e2684c6b22b59cda37188"
+    },
+    {
+      "path": "proxmox-backup-workflow-gateway.test.mjs",
+      "mode": "100644",
+      "sha256": "0e7e47692eec2eb09912b998e5967b3fcd4deaebf723c726c68f22ed67dfbfff"
+    },
+    {
+      "path": "proxmox-backup-workflow-ui.test.mjs",
+      "mode": "100644",
+      "sha256": "38462324084af1e8e4e95138d579e4bbf65ca60593caf474c145d01133131b3a"
+    },
+    {
+      "path": "proxmox-backup-workflow.mjs",
+      "mode": "100644",
+      "sha256": "1b82214281c92bcc540f399486824a85fbfd0eb4abe1b2a44c8dc8e428d52230"
+    },
+    {
+      "path": "proxmox-backup-workflow.test.mjs",
+      "mode": "100644",
+      "sha256": "9c6cd55138280e578f5c0ba9f46a2e99557a3f2f12a06eb924d1fa993710d6ab"
+    },
+    {
+      "path": "scripts/browser-tools/package-lock.json",
+      "mode": "100644",
+      "sha256": "68b3f4a6cdccd8e0678ed71936cad401cbc6078d65f0e6c10343860d6a2e7e53"
+    },
+    {
+      "path": "scripts/browser-tools/package.json",
+      "mode": "100644",
+      "sha256": "b1baec64d6de0527e6a64390e6a8f11dae7485247a77beeb341441c229540720"
+    },
+    {
+      "path": "scripts/build-native-helper.mjs",
+      "mode": "100644",
+      "sha256": "7496482e121b767c68d005c27514fad1605b4abcba6eeea6c16b7fbe5403eca1"
+    },
+    {
+      "path": "scripts/build-proxmox-backup-fpk.sh",
+      "mode": "100755",
+      "sha256": "966b0c5f1c88888676558a39f303e2e03c088f9747c1e224fdc127f35c12d2fa"
+    },
+    {
+      "path": "scripts/check-integrated-fpk.sh",
+      "mode": "100755",
+      "sha256": "d0151aafaf618470c0208977154d5b0f3d65e860e326d8c7111938d7ddfbcafb"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-browser.mjs",
+      "mode": "100644",
+      "sha256": "676ca65c7c63cca814627e4615edbe0c958d12aad3a1014d381f5f838f39167f"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-fpk.py",
+      "mode": "100644",
+      "sha256": "dc33dd5e6cacae1d83e80fa255e95a9fa939d4de53ecda5ce9baa283d3633f08"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-fpk.test.mjs",
+      "mode": "100644",
+      "sha256": "e628c2939d22f734680a4e0f075287b17177905d037d08da52b84fae4c244122"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-packaged-runtime.mjs",
+      "mode": "100644",
+      "sha256": "fcb1f6bce15bb94f771105d6194e1f5f3329e8275ec2919566f103dfe51729d5"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-scheduling.mjs",
+      "mode": "100644",
+      "sha256": "0f61e0a1b5f857bcf92ec4ef3763a46d79a53ae3ed6d2c3af4ed6772b5a63215"
+    },
+    {
+      "path": "scripts/check-proxmox-backup-workflow-browser.mjs",
+      "mode": "100644",
+      "sha256": "c6ade79a3eca8b4e477e385b41ffc160001ec0e4d725cbb14a25b7ef3abe6671"
+    },
+    {
+      "path": "src/proxmox-backup-app.css",
+      "mode": "100644",
+      "sha256": "a35b2d07f190e3d074e0b293554c481b51b197eb6ea27f546ac886ae7c1b163f"
+    },
+    {
+      "path": "src/proxmox-backup-app.jsx",
+      "mode": "100644",
+      "sha256": "058b3e94fdd23f6f3db25e07e262c095317d533ccb357f47b0545b64feda43bb"
+    },
+    {
+      "path": "src/proxmox-backup-automation.jsx",
+      "mode": "100644",
+      "sha256": "bff8e3742c9f7651355069d2da1a7204d388fa963426949f40eb2a03d711be4a"
+    },
+    {
+      "path": "src/proxmox-backup-connection-ui.jsx",
+      "mode": "100644",
+      "sha256": "f24920e8870fed93101642f5145d47cecd8a45034732260f7ce4a3ed93ca778b"
+    },
+    {
+      "path": "src/proxmox-backup-diagnostics.jsx",
+      "mode": "100644",
+      "sha256": "b8036343f4119944184fc6c4c750515fb3ba10dba787e446c33e40b484fe820a"
+    },
+    {
+      "path": "src/proxmox-backup-execution-form.jsx",
+      "mode": "100644",
+      "sha256": "57a9062258c0cde3e1c43393ed12b51f3988390e4bc5154fa13e96b640a88e1e"
+    },
+    {
+      "path": "src/proxmox-backup-panels.jsx",
+      "mode": "100644",
+      "sha256": "3a4d0a3d35f228a29efeaaab1341b9e30edbb07c290a116356222e428802df4f"
+    },
+    {
+      "path": "src/proxmox-backup-schedule-form.jsx",
+      "mode": "100644",
+      "sha256": "226bd8d07f9ff55f4f15b07a5002a876836f9fd463345f2b8d19e690ed2e6625"
+    },
+    {
+      "path": "src/proxmox-backup-scheduling-settings.jsx",
+      "mode": "100644",
+      "sha256": "d4efee2f68cb91369659b50c550061e4438d04528291636d3cde7654cc08427c"
+    },
+    {
+      "path": "src/proxmox-backup-targets.jsx",
+      "mode": "100644",
+      "sha256": "ffab34907291cfed51c71a1cee59733eaa6807eefba029aace46187c88903d2b"
+    },
+    {
+      "path": "src/proxmox-backup-ui-state.mjs",
+      "mode": "100644",
+      "sha256": "8949e0b0e23444f2a472be3afc3db89641c8968618e9671033807a963d35d141"
+    },
+    {
+      "path": "src/proxmox-backup-ui.jsx",
+      "mode": "100644",
+      "sha256": "253b5725e8d50d7be08fa9fbba1468a6f310c0ea0713b5e070a8c1706247e57b"
+    },
+    {
+      "path": "src/proxmox-backup-workflow-api.mjs",
+      "mode": "100644",
+      "sha256": "be897d77c2bc9d84dec591e458347d8d8940f678a00c5a601a25e0fffb91a304"
+    },
+    {
+      "path": "src/proxmox-backup-workflow.css",
+      "mode": "100644",
+      "sha256": "ef5f90e3d7cc01210e0493e44f389e35360464b132a2d629eb889134ad736451"
+    },
+    {
+      "path": "src/proxmox-backup-workflow.jsx",
+      "mode": "100644",
+      "sha256": "63a12a19e1e054716c9f7ee3726ab5d14acddf71216e4d5a49062ce5bfbcff26"
+    },
+    {
+      "path": "src/proxmox-backup.css",
+      "mode": "100644",
+      "sha256": "fe7a1f852c89efeecdf35579f83306002ab9700b62576fdb26531814c6f17565"
+    },
+    {
+      "path": "src/proxmox-backup.jsx",
+      "mode": "100644",
+      "sha256": "08185f4d39b3c83b90e7a1d3160fc4a3a8465c93b498a49ea108df4f8adfd89b"
+    },
+    {
+      "path": "test-fixtures/dom.mjs",
+      "mode": "100644",
+      "sha256": "a775f85654f97c87cef3604e9a467d02e2d09331e6abdbbbe7f6c90e3f0034a6"
+    },
+    {
+      "path": "test-fixtures/executor.mjs",
+      "mode": "100644",
+      "sha256": "8d3382fcc161c4b8c9106c5bd0f9222d3553763b1215f003fd0e8c71c03092b2"
+    },
+    {
+      "path": "test-fixtures/run-process.mjs",
+      "mode": "100644",
+      "sha256": "e8c8045361873d697a8f084d9141bd616f3ca0c57df00420eb87959de79e5325"
+    },
+    {
+      "path": "test-fixtures/state.mjs",
+      "mode": "100644",
+      "sha256": "7be26b6fc3cfe7c09e47ce1fd7af87580feb337b4e65a953bc79de9bea1a88a8"
+    },
+    {
+      "path": "test-fixtures/workflow.mjs",
+      "mode": "100644",
+      "sha256": "aecea31aca7b7191863f87881cd3517b0c487c7027dd0ccfd21595109d7c2194"
+    },
+    {
+      "path": "vite.config.js",
+      "mode": "100644",
+      "sha256": "3b7015fe0e9dee8f16bfb5cb7a1b597360dc750db868d1e79cfe8fac71873e6a"
+    }
+  ]
+}
