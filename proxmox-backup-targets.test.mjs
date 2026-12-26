@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { writeFile, rm, access, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { fixture, connection, secret, linux, completed } from "./test-fixtures/workflow.mjs";
+const targetBody = { name: "Saved repository", ...connection, secret };
+test("optional names use endpoint and authorized share label; public projections hide secret", linux, async (t) => {
+  const f = await fixture(t), w = f.workflow, { name, ...body } = targetBody;
+  let a = await w.createTarget(1e3, body);
+  assert.equal(a.name, "backup.example.com:8007");
+  a = await w.updateTarget(1e3, a.id, { ...body, name: " ", host: "2001:db8::1", expectedRevision: a.revision });
+  assert.equal(a.name, "[2001:db8::1]:8007");
+  let task = await w.create(1e3, { type: "backup", config: { shareId: f.shareId, source: "" }, targetId: a.id });
+  assert.equal(task.name, "备份Synthetic share");
+  task = await w.update(1e3, task.id, { name: " ", config: { shareId: f.shareId, source: "" }, targetId: a.id, expectedRevision: task.expectedRevision });
+  assert.equal(task.name, "备份Synthetic share");
+  assert(!JSON.stringify(await w.targets()).includes(secret));
+  f.revoke();
+  await assert.rejects(w.create(1e3, { name: "Denied", type: "backup", targetId: a.id, config: { shareId: f.shareId, source: "" } }), { code: "authorization_required" });
+});
+test("shared targets reject stale execution and cascade only application records", linux, async (t) => {
+  const f = await fixture(t), w = f.workflow, target = await w.createTarget(1e3, targetBody), body = { name: "Files", type: "backup", config: { shareId: f.shareId, source: "" }, targetId: target.id }, a = await w.create(1e3, body), b = await w.create(1e3, { ...body, name: "Other" });
+  await assert.rejects(w.deleteTarget(1e3, target.id, { expectedRevision: target.revision }), (e) => e.code === "target_in_use" && e.tasks.length === 2);
+  const updated = await w.updateTarget(1e3, target.id, { ...targetBody, host: "changed.example.com", expectedRevision: target.revision });
+  await assert.rejects(w.run(1e3, a.id, { expectedRevision: a.expectedRevision }), { code: "task_changed" });
+  for (const task of await w.list()) assert.equal(task.targetRevision, updated.revision);
+  await w.deleteTask(1e3, a.id, { expectedRevision: (await w.list())[0].expectedRevision });
+  assert.equal((await w.list()).length, 1);
+  await assert.rejects(w.runs(a.id), { code: "task_not_found" });
+  assert.equal(b.targetId, updated.id);
+});
+test("active execution protects task and run deletion while target editing remains independent", linux, async (t) => {
+  const f = await fixture(t), w = f.workflow, target = await w.createTarget(1e3, targetBody), task = await w.create(1e3, { name: "Busy", type: "backup", targetId: target.id, config: { shareId: f.shareId, source: "" } });
+  await writeFile(join(f.root, "a"), "a");
+  await writeFile(join(f.store, "hold"), "1");
+  const run = await w.run(1e3, task.id, {});
+  while ((await w.getRun(task.id, run.id)).state === "queued") await new Promise((r) => setTimeout(r, 5));
+  await assert.rejects(w.deleteTask(1e3, task.id, {}), { code: "operation_busy" });
+  await assert.rejects(w.deleteRun(1e3, task.id, run.id, {}), { code: "operation_busy" });
+  await w.updateTarget(1e3, target.id, { ...targetBody, name: "Renamed", expectedRevision: target.revision });
+  await rm(join(f.store, "hold"));
+  assert.equal((await completed(w, run)).state, "succeeded");
+  await w.deleteRun(1e3, task.id, run.id, {});
+  assert.deepEqual(await w.runs(task.id), []);
+  await access(join(f.store, task.config.backupId, "files", "a"));
+  assert.equal((await w.targets())[0].credentialConfigured, true);
+});

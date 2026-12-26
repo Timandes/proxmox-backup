@@ -1,0 +1,209 @@
+name: Isolated checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pb-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' && github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  test:
+    name: Linux / Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13.0', '22']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/browser-tools/package-lock.json
+      - name: Validate package version consistency
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const versions = readFileSync('packages/proxmox-backup/manifest', 'utf8').split(/\r?\n/).filter(line => /^version\s*=/.test(line)).map(line => line.split('=')[1].trim());
+          assert.equal(versions.length, 1, 'FPK manifest must define exactly one version');
+          const [version] = versions;
+          assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+          const metadata = JSON.parse(readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          assert.equal(metadata.version, version, 'npm and FPK versions must match');
+          assert.equal(lock.version, version, 'lockfile and FPK versions must match');
+          assert.equal(lock.packages[''].version, version, 'lockfile root and FPK versions must match');
+          JS
+      - run: npm ci
+      - run: npm run build
+      - name: Backend, gateway, UI and native helper regressions
+        run: npm test
+      - name: Real scheduling migration and execution lifecycle
+        run: node scripts/check-proxmox-backup-scheduling.mjs "$GITHUB_WORKSPACE"
+      - name: Install locked isolated browser tools
+        timeout-minutes: 8
+        run: |
+          npm ci --prefix scripts/browser-tools --ignore-scripts
+          scripts/browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Built HTTP and HTTPS UI with synthetic file roundtrip
+        env:
+          PB_PLAYWRIGHT_MODULE: ${{ github.workspace }}/scripts/browser-tools/node_modules/playwright
+        run: |
+          node scripts/check-proxmox-backup-workflow-browser.mjs "$GITHUB_WORKSPACE"
+          node scripts/check-proxmox-backup-workflow-browser.mjs "$GITHUB_WORKSPACE" --http
+          node scripts/check-proxmox-backup-workflow-browser.mjs "$GITHUB_WORKSPACE" --http --cross-filesystem
+      - name: Verify official isolated Linux fnpack
+        env:
+          PB_FNPACK_URL: https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          PB_FNPACK_SHA256: f1c8579c161b4dea79cbe193343a32a52b238a77312c73ade7672880408a0269
+        run: |
+          PB_FNPACK="$RUNNER_TEMP/pb-fnpack-1.3.4-linux-amd64"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error "$PB_FNPACK_URL" --output "$PB_FNPACK"
+          printf '%s  %s\n' "$PB_FNPACK_SHA256" "$PB_FNPACK" | sha256sum --check --strict
+          chmod 0700 "$PB_FNPACK"
+      - name: Build one unsigned test FPK with official fnpack
+        run: bash scripts/build-proxmox-backup-fpk.sh "$RUNNER_TEMP/pb-fnpack-1.3.4-linux-amd64" "$RUNNER_TEMP/pb-test-fpk"
+      - name: Accept the actual extracted test FPK
+        env:
+          PB_PLAYWRIGHT_MODULE: ${{ github.workspace }}/scripts/browser-tools/node_modules/playwright
+        run: |
+          PB_PACKAGES=("$RUNNER_TEMP/pb-test-fpk/"*.fpk)
+          [[ ${#PB_PACKAGES[@]} == 1 && -f "${PB_PACKAGES[0]}" ]]
+          bash scripts/check-integrated-fpk.sh "${PB_PACKAGES[0]}"
+          (cd "$RUNNER_TEMP/pb-test-fpk" && sha256sum --check --strict ./*.sha256)
+      - name: Upload accepted test artifact
+        if: github.event_name == 'workflow_dispatch' && matrix.node == '22'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pb-first-version-test-fpk
+          path: |
+            ${{ runner.temp }}/pb-test-fpk/*.fpk
+            ${{ runner.temp }}/pb-test-fpk/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Build and upload signed FPK
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: fpk-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Validate release tag against the FPK manifest
+        id: package
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' packages/proxmox-backup/manifest)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$EVENT_NAME" == release ]]; then
+            test "$RELEASE_TAG" = "v$version"
+          fi
+          printf 'filename=proxmox-backup-%s-signed.fpk\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Verify official isolated Linux fnpack
+        env:
+          PB_FNPACK_URL: https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          PB_FNPACK_SHA256: f1c8579c161b4dea79cbe193343a32a52b238a77312c73ade7672880408a0269
+        run: |
+          set -euo pipefail
+          PB_FNPACK="$RUNNER_TEMP/pb-fnpack-1.3.4-linux-amd64"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --silent --show-error "$PB_FNPACK_URL" --output "$PB_FNPACK"
+          printf '%s  %s\n' "$PB_FNPACK_SHA256" "$PB_FNPACK" | sha256sum --check --strict
+          chmod 0700 "$PB_FNPACK"
+      - name: Build and check a signed FPK
+        env:
+          FNPACK_KEY_B64: ${{ secrets.FNPACK_KEY_B64 }}
+          FNPACK_CERT_B64: ${{ secrets.FNPACK_CERT_B64 }}
+          FPK_FILENAME: ${{ steps.package.outputs.filename }}
+        run: |
+          set -euo pipefail
+          test -n "$FNPACK_KEY_B64" && test -n "$FNPACK_CERT_B64" || {
+            echo 'Missing signing secrets in the fpk-release environment.' >&2
+            exit 1
+          }
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/pb-fpk-sign.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          if ! printf '%s' "$FNPACK_KEY_B64" | base64 --decode > "$work/developer.key"; then
+            echo 'FNPACK_KEY_B64 must contain valid Base64-encoded private key data.' >&2
+            exit 1
+          fi
+          if ! printf '%s' "$FNPACK_CERT_B64" | base64 --decode > "$work/developer.crt"; then
+            echo 'FNPACK_CERT_B64 must contain valid Base64-encoded certificate data.' >&2
+            exit 1
+          fi
+          test -s "$work/developer.key" && test -s "$work/developer.crt" || {
+            echo 'The signing secrets must decode to two nonempty files.' >&2
+            exit 1
+          }
+          unset FNPACK_KEY_B64 FNPACK_CERT_B64
+          if ! bash scripts/build-proxmox-backup-fpk.sh \
+            "$RUNNER_TEMP/pb-fnpack-1.3.4-linux-amd64" "$work/output" \
+            "$work/developer.key" "$work/developer.crt" > "$work/build.log" 2>&1; then
+            echo 'Signed build or verification failed; raw signing output was withheld.' >&2
+            exit 1
+          fi
+          rm -f -- "$work/developer.key" "$work/developer.crt"
+          (cd "$work/output" && sha256sum --check --strict "$FPK_FILENAME.sha256")
+          mkdir -m 700 "$RUNNER_TEMP/pb-fpk-signed"
+          install -m 600 "$work/output/$FPK_FILENAME" "$work/output/$FPK_FILENAME.sha256" "$RUNNER_TEMP/pb-fpk-signed/"
+      - name: Upload signed FPK and SHA-256
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proxmox-backup-signed-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/pb-fpk-signed/${{ steps.package.outputs.filename }}
+            ${{ runner.temp }}/pb-fpk-signed/${{ steps.package.outputs.filename }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Show download link
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo '### Signed FPK download'
+            printf '[Download the signed FPK and SHA-256](%s)\n\n' "$ARTIFACT_URL"
+            echo 'The artifact is retained for 30 days.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish signed package and SHA-256
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          FPK_FILENAME: ${{ steps.package.outputs.filename }}
+        working-directory: ${{ runner.temp }}/pb-fpk-signed
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict "$FPK_FILENAME.sha256"
+          gh release upload "$RELEASE_TAG" "$FPK_FILENAME" "$FPK_FILENAME.sha256"
