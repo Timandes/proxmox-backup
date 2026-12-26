@@ -16,7 +16,7 @@ export async function recordArtifact(root,{cli=true}={}){
   const manifest=JSON.parse(await readFile(resolve(root,'docker/upstream.json'),'utf8'));
   await verifyUpstream(root,manifest);
   const native=[];for(const path of ['bin/pb-cli','bin/pb-publish','bin/pb-cleanup','bin/pb-run'])native.push({path,sha256:await digest(resolve(root,path))});
-  return {node:process.versions.node,upstream:manifest.commit,sourceManifest:await digest(resolve(root,'docker/upstream.json')),docker:await dockerRecord(root),native,cli:cli?await digest('/opt/pbs-client/usr/bin/proxmox-backup-client'):null};
+  return {node:process.versions.node,upstream:manifest.commit,sourceManifest:await digest(resolve(root,'docker/upstream.json')),docker:await dockerRecord(root),native,cli:cli?await digest('/opt/pbs-client/usr/bin/proxmox-backup-client'):null,tini:cli?await digest('/usr/bin/tini'):null};
 }
 export async function verifyArtifact(root){
   const recorded=JSON.parse(await readFile(resolve(root,'docker/build-artifacts.json'),'utf8'));

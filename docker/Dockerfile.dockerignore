@@ -16,6 +16,7 @@
 !docker/check-bind.mjs
 !docker/check-ca.mjs
 !docker/check-image.mjs
+!docker/check-init.mjs
 !docker/check.sh
 !docker/cli.lock.json
 !docker/compose.yaml

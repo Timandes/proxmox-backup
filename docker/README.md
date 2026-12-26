@@ -9,7 +9,7 @@
 - Linux amd64 Docker Engine；使用 Compose 示例时需要 Docker Compose。
 - 需要完整 Linux 内核提供原程序使用的子进程监管、pidfd 和原子文件发布接口。
 - Apple Silicon 上仅使用 `--platform linux/amd64` 的用户态仿真可能不支持 `PR_SET_CHILD_SUBREAPER`；本机开发可使用完整的 x86 Linux 虚拟机运行 Docker。原代码不会为兼容仿真而关闭进程监管。
-- 镜像内置 Node.js 22、生产 npm 依赖、原前端、四个原生辅助程序和固定 PBS CLI 4.0.11-1。宿主无需安装这些运行依赖。
+- 镜像内置 tini init、Node.js 22、生产 npm 依赖、原前端、四个原生辅助程序和固定 PBS CLI 4.0.11-1。宿主无需安装这些运行依赖；直接 docker run 无需另加 --init。
 
 ## 构建
 
