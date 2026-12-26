@@ -9,6 +9,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .
 RUN node docker/verify-upstream.mjs && npm run build && node scripts/build-native-helper.mjs \
-    && chown -R 1000:1000 /app
+    && node docker/artifacts.mjs record --no-cli && chown -R 1000:1000 /app
 USER 1000:1000
 CMD ["npm", "test", "--", "--test-concurrency=1"]

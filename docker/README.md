@@ -27,6 +27,8 @@ node docker/build.mjs -t proxmox-backup:local
 
 构建会核对全部原文件，以及从 Proxmox 官方获取的 CLI 包版本、架构、包与二进制摘要；不会运行该 deb 的维护脚本。使用网络代理时按 Docker 标准传入 `--build-arg http_proxy=... --build-arg https_proxy=...`，运行容器不继承这些构建代理。
 
+构建输入由 `docker/context-files.json` 与原文件清单逐项放行；三个 Dockerfile 的忽略文件默认拒绝其他文件。旧版构建器请使用上述 Node 构建入口。增加适配文件时显式更新清单，再运行 `node docker/context.mjs` 生成忽略文件，不要把整个 `docker/` 作为隐式允许范围。`node docker/check-image.mjs proxmox-backup:local` 可核对镜像中的当前运行代码、原文件、原生程序与 CLI，拒绝过期镜像；人类说明文档不参与运行代码版本核对。
+
 ## 启动
 
 准备独立的应用数据目录与恢复目录。示例使用数字 UID/GID 1000；替换为有权读取来源文件、写入恢复位置的实际数字身份，不要使用 root。
@@ -79,6 +81,8 @@ volumes:
 
 只读来源可备份，可写目录可接收恢复。容器 UID/GID 还必须具备实际文件权限。原应用继续进行路径、链接、特殊文件与不覆盖检查；每次操作由适配服务重新查询挂载及权限。`/data` 不会作为共享目录显示。
 
+宿主的来源、恢复目录必须与应用数据目录分离，不能把包含应用数据的父目录（例如 `/srv`）整体挂作共享。适配层还会根据 mountinfo 的设备和实际文件系统根检查别名、父子和嵌套挂载重叠，防止把私有凭据数据库与运行暂存当成来源。
+
 原飞牛授权模块仍向私有 Unix socket 发送同样的两个请求：列出授权目录、检查路径权限。容器内兼容服务按 mount 回答；Node.js `node:http` 代理则转发 Web 请求并注入固定运行身份。原工作流、后台执行与前端文件均不修改，因此界面仍保留部分“飞牛授权”文案，在本部署中对应 Docker 挂载。
 
 默认仅监听宿主回环地址。若改变监听地址，能够连接该端口的人即可使用全部应用功能。需要登录控制或 HTTPS 时可在部署环境的外部代理中配置，应用自身不管理账号。
@@ -116,6 +120,15 @@ node docker/verify-upstream.mjs
 node docker/build.mjs --target test -t proxmox-backup:test
 docker run --rm --platform linux/amd64 --init proxmox-backup:test npm test -- --test-concurrency=1
 ```
+
+原回归含1秒预算和性能断言，完整 x86 CPU 仿真可能无法满足这些阈值。在 ARM 开发机上，可另外用原生 CPU 运行未修改的源码回归，生产 amd64 镜像的真实 PBS 闭环仍在完整 x86 Linux 内核验证：
+
+```sh
+docker build --platform linux/arm64 -f docker/source-tests.Dockerfile -t proxmox-backup:source-tests-native .
+docker run --rm --platform linux/arm64 --init --shm-size=256m proxmox-backup:source-tests-native npm test -- --test-concurrency=1
+```
+
+该补充镜像使用原合成 CLI 夹具，不是 ARM 生产制品。`--shm-size=256m` 为原65MiB跨文件系统用例提供足够的独立文件系统空间。
 
 实际完成的验证和环境限制见 [VALIDATION.md](VALIDATION.md)。
 

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createMountAccess} from '../mounts.mjs';
+const access=createMountAccess({privatePaths:['/data']});
+assert.deepEqual(await access.list(),['/shares/readonly','/shares/restore','/shares/source']);
+assert.equal((await access.check('/shares/source')).writable,true);
+assert.equal((await access.check('/shares/source/nested')).writable,false);
+assert.equal((await access.check('/shares/readonly')).writable,false);
+assert.equal((await access.check('/shares/readonly/public.txt')).readable,true);
+assert.equal((await access.check('/shares/source/denied')).readable,false);
+assert.equal((await access.check('/shares/missing')).readable,false);
+console.log('PASS actual bind mounts: nested ro, source ro/rw, UID denial and missing mount');

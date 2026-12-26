@@ -13,6 +13,9 @@ if [[ "${1:-}" != --no-build ]]; then
   node docker/build.mjs -t proxmox-backup:local
   node docker/build.mjs -f docker/test-pbs.Dockerfile -t proxmox-backup:acceptance-pbs
 fi
+node docker/check-image.mjs proxmox-backup:local proxmox-backup:test
+node docker/check-ca.mjs proxmox-backup:local
+node docker/check-bind.mjs proxmox-backup:local
 docker run --rm --platform linux/amd64 --init --entrypoint sh proxmox-backup:test \
   -c 'cc -Wall -Wextra -Werror docker/tests/kernel-probe.c -o /tmp/pb-kernel-probe && /tmp/pb-kernel-probe'
 docker run --rm --platform linux/amd64 --init proxmox-backup:test npm test -- --test-concurrency=1

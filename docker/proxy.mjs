@@ -7,9 +7,10 @@ function forwarded(headers){
 }
 
 export async function startProxy({socketPath,uid,host='0.0.0.0',port=4173,healthy=()=>true}){
-  const server=http.createServer((req,res)=>{
+  const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&req.url==='/healthz'){
-      res.writeHead(healthy()?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ready:healthy()}));return;
+      let ready=false;try{ready=await healthy()===true;}catch{}
+      res.writeHead(ready?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({ready}));return;
     }
     if(req.method==='GET'&&req.url==='/'){res.writeHead(308,{Location:'/app/proxmox-backup/'});res.end();return;}
     if(!req.url.startsWith('/')||req.url.startsWith('//')){res.writeHead(400);res.end();return;}

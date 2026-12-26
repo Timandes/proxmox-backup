@@ -33,3 +33,15 @@ test('reports unavailable backend without exposing socket paths',async t=>{
   const response=await fetch('http://127.0.0.1:'+proxy.server.address().port+'/app/proxmox-backup/api/tasks');
   assert.equal(response.status,502);assert.deepEqual(await response.json(),{error:'workflow_unavailable'});
 });
+test('disconnecting a browser closes its pending backend request',async t=>{
+  const dir=await mkdtemp('/tmp/pb-proxy-abort-');t.after(()=>rm(dir,{recursive:true,force:true}));
+  let arrived,closed;
+  const started=new Promise(r=>arrived=r),cancelled=new Promise(r=>closed=r);
+  const upstream=http.createServer((_req,res)=>{res.on('close',closed);arrived();});
+  const socketPath=join(dir,'app.sock');await new Promise(r=>upstream.listen(socketPath,r));
+  t.after(()=>new Promise(r=>upstream.close(r)));
+  const proxy=await startProxy({socketPath,uid:1234,host:'127.0.0.1',port:0});t.after(()=>proxy.close());
+  const client=http.get('http://127.0.0.1:'+proxy.server.address().port+'/app/proxmox-backup/api/status');client.on('error',()=>{});
+  await started;client.destroy();
+  await Promise.race([cancelled,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(new Error('Backend query was not cancelled')),1000);timer.unref();})]);
+});

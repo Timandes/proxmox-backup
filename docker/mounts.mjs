@@ -4,18 +4,18 @@ import {posix as path} from 'node:path';
 
 const denied=()=>({readable:false,writable:false,deletable:false});
 const canonical=p=>typeof p==='string'&&p.startsWith('/')&&p!=='/'&&path.normalize(p)===p&&!p.endsWith('/')&&!/[\x00-\x1f\x7f]/.test(p);
-const within=(p,root)=>p===root||p.startsWith(root+'/');
+const within=(p,root)=>root==='/'?p.startsWith('/'):p===root||p.startsWith(root+'/');
 const decode=value=>value.replace(/\\(040|011|012|134)/g,(_,octal)=>String.fromCharCode(parseInt(octal,8)));
 
 export function parseMountInfo(text){
   return text.trim().split('\n').filter(Boolean).map(line=>{
     const [left,right,...extra]=line.split(' - '),fields=left.split(' '),tail=right?.split(' ');
     if(extra.length||fields.length<6||!tail||tail.length!==3||!/^\d+$/.test(fields[0]))throw new Error('Invalid mountinfo');
-    return {id:Number(fields[0]),path:decode(fields[4]),readonly:fields[5].split(',').includes('ro')||tail[2].split(',').includes('ro')};
+    return {id:Number(fields[0]),device:fields[2],root:decode(fields[3]),path:decode(fields[4]),readonly:fields[5].split(',').includes('ro')||tail[2].split(',').includes('ro')};
   });
 }
 
-export function createMountAccess({root='/shares',readMountInfo=()=>readFile('/proc/self/mountinfo','utf8')}={}){
+export function createMountAccess({root='/shares',privatePaths=[],readMountInfo=()=>readFile('/proc/self/mountinfo','utf8')}={}){
   if(!canonical(root))throw new Error('Invalid share root');
   async function snapshot(){
     const mounts=parseMountInfo(await readMountInfo());
@@ -28,7 +28,20 @@ export function createMountAccess({root='/shares',readMountInfo=()=>readFile('/p
       catch(error){if(['ENOENT','ENOTDIR','EACCES'].includes(error.code))continue;throw error;}
       roots.push(mount.path);
     }
-    return {mounts:[...visible.values()],roots:roots.sort()};
+    const current=[...visible.values()];
+    const physical=p=>{
+      const mount=current.filter(m=>within(p,m.path)).sort((a,b)=>b.path.length-a.path.length)[0];
+      if(!mount)throw new Error('Missing private directory mount identity');
+      return {device:mount.device,path:path.join(mount.root,path.relative(mount.path,p))};
+    };
+    for(const privatePath of privatePaths){
+      const privateLocation=physical(privatePath);
+      for(const mount of current){
+        if(!roots.some(r=>within(mount.path,r)))continue;
+        if(mount.device===privateLocation.device&&(within(mount.root,privateLocation.path)||within(privateLocation.path,mount.root)))throw new Error('Private data and shared mount sources overlap');
+      }
+    }
+    return {mounts:current,roots:roots.sort()};
   }
   async function checkWith(p,{mounts,roots}){
     if(!canonical(p))return denied();
