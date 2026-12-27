@@ -119,6 +119,8 @@ volumes:
 
 ### PBS 目标与凭据
 
+新建目标名称留空时自动使用 `服务器地址:端口/命名空间`，根命名空间使用 `/Root`；用户填写的名称和已有目标不会自动改名。切换到“用户名＋密码”认证时，用户名默认 `root@pam`，可自行修改，密码无默认值。
+
 目标支持 API Token 或 PBS 用户凭据；任务引用已保存的目标。编辑目标时可以保留或更换凭据，有任务引用的目标不能直接删除。
 
 TLS 使用系统 CA，或独立核对后的 SHA-256 证书指纹；不提供跳过验证选项。连接测试只证明当前目标可查询，仍需通过实际任务验证写入或恢复权限。
@@ -126,6 +128,12 @@ TLS 使用系统 CA，或独立核对后的 SHA-256 证书指纹；不提供跳�
 凭据沿用原应用的私有明文 SQLite 存储方式，API 不回显秘密。`/data` 的访问权限应只授予应用运行身份及需要管理该目录的管理员。
 
 ### 定时执行与恢复
+
+事件时间统一按浏览器本地时区展示，页脚显示时区名称；存储、接口和快照标识继续使用 UTC。定时设置中的执行时区决定实际计划，预览换算为浏览器本地时间，不修改已有计划。
+
+恢复需要可写的目的共享；只有只读来源时，按钮旁会说明原因。来源目录丢失或撤权后仍可查询远端快照，并恢复到其他可写共享。共享权限查询失败时，远端管理仍可用，恢复需先刷新并确认目的目录权限。
+
+“快照与恢复”提供远端单快照删除：确认面板显示服务器、Datastore、命名空间、时间和完整标识；受保护快照不能删除，最后一个快照会单独提示。操作与同组活动/等待中的备份和恢复互斥，需 PBS 赋予相应删除权限。删除后重新读取列表，网络中断时提示结果待核对，不自动重试。删除任务或本地运行记录仍不会删除远端快照；释放数据块空间由 PBS 后续 GC 处理。
 
 - 计划支持每日、每周、每月指定日期、月底及五段/六段 Cron，使用 IANA 时区并预览未来执行时间。
 - 定时并发默认 2，可设置为 1–8；同任务冲突可跳过或替换旧执行。手动任务不占定时并发额度。
@@ -169,9 +177,28 @@ docker compose --env-file .env -f docker/compose.yaml up -d --no-build --pull al
 
 上游基线和各文件摘要见 [upstream.json](docker/upstream.json)，容器设计见 [design.md](docker/design.md)，实际验收和环境限制见 [VALIDATION.md](docker/VALIDATION.md)。
 
-原目录、前端、后台工作流、包文件及飞牛打包内容保持原样。根 `README.md` 为唯一明确允许的上游文件差异；其项目版本摘要记录在 `docker/upstream.json` 的 `readmeOverride` 中，原始 README 摘要仍保留在上游文件清单里。其余 173 个原文件继续严格核对。根 README 更新后，使用 `shasum -a 256 README.md` 获取摘要并更新 `readmeOverride.sha256`。后续可以按原相对路径在两个项目间同步修改；更新基线时同时更新 `docker/upstream.json` 中的提交、文件清单和摘要。校验不一致会明确失败，不会自动覆盖文件。
+当前项目优先迭代共享前后端，后续由维护者统一同步到 fnOS 项目；沿用现有相对路径方便回同步，容器专用设施继续放在 `docker/`。`docker/upstream.json` 保留原始导入提交和摘要作为历史来源记录，不再要求当前业务源码逐字节匹配它。当前构建文件由 `docker/project-files.json` 与 `docker/context-files.json` 明确列举；新增模块或测试需同步更新清单。旧文档中的“原文件不变”和 README 唯一例外属于初始移植阶段的历史约定。
 
 容器适配位于 `docker/`。私有 Unix socket 兼容服务回答原来的目录列表与路径权限请求；Node.js `node:http` 代理转发 Web 请求并注入固定运行身份。原前端仍保留部分飞牛授权文案。
+
+### 本地完整服务
+
+`npm run dev` 适合前端开发，`npm start` 是演示服务器；完整备份、恢复和远端管理使用容器服务。CLI、Web 代理和后端均在应用镜像内，目录由容器挂载提供，不依赖 fnOS。
+
+在完整 x86 Linux Docker 引擎上，先构建应用和隔离 PBS 镜像，然后启动：
+
+```sh
+node docker/build.mjs -t proxmox-backup:local
+node docker/build.mjs -f docker/test-pbs.Dockerfile -t proxmox-backup:acceptance-pbs
+bash docker/local.sh up
+bash docker/local.sh verify
+```
+
+应用地址是 Docker 宿主上的 [http://127.0.0.1:4173/app/proxmox-backup/](http://127.0.0.1:4173/app/proxmox-backup/)。`verify` 使用合成文件执行真实 PBS 备份、恢复摘要核对、定时任务、保护/权限/删除及应用/PBS 重建持久化；初始化示例任务后保留服务。再次执行只验证重建与新备份，不重复初始化。通过 `bash docker/local.sh logs` 查看日志；`down` 停服务并保留数据卷。
+
+开发栈使用专用命名数据卷：应用状态 `/data`、只读 `/shares/source`、可写 `/shares/restore`，以及隔离 PBS 的数据与配置（包括证书）；内容是测试夹具，不是 NAS 用户目录。隔离 PBS 的固定账号及密码仅用于测试，见 `docker/test-pbs-entrypoint.sh`，不要用于生产或对外发布该测试栈。
+
+Apple Silicon 需选择完整 x86 Linux 虚拟机中的 Docker 引擎，例如通过受控 SSH 转发的 Unix socket 设置 `DOCKER_HOST`。端口和挂载属于该 Linux 虚拟机；把虚拟机的回环端口 4173 再通过 SSH 转发到 Mac 的回环端口，浏览器即可访问。命名数据卷也位于该虚拟机，不能把 Mac 路径误当成虚拟机的 bind 来源。已有独立 Compose 二进制可用 `PB_COMPOSE=/absolute/path/docker-compose` 指定。
 
 ### 本地构建
 
@@ -189,9 +216,9 @@ docker build --platform linux/amd64 -f docker/Dockerfile -t proxmox-backup:local
 node docker/build.mjs -t proxmox-backup:local
 ```
 
-构建核对原文件及官方 CLI 包的版本、架构和 SHA-256，不执行该 deb 的维护脚本。构建代理通过标准 `--build-arg http_proxy=... --build-arg https_proxy=...` 传入，运行容器不继承这些代理。
+构建核对当前项目文件清单及官方 CLI 包的版本、架构和 SHA-256，不执行该 deb 的维护脚本。构建代理通过标准 `--build-arg http_proxy=... --build-arg https_proxy=...` 传入，运行容器不继承这些代理。
 
-构建上下文由 `docker/upstream.json` 与 `docker/context-files.json` 逐项放行，排除 Git、本机依赖、私有配置、证据及 `docker/.local/`。增加适配文件时显式更新清单并生成忽略文件：
+构建上下文由 `docker/project-files.json` 与 `docker/context-files.json` 逐项放行，排除 Git、本机依赖、私有配置、证据及 `docker/.local/`。增加适配文件时显式更新清单并生成忽略文件：
 
 ```sh
 node docker/context.mjs
@@ -199,7 +226,7 @@ node docker/verify-upstream.mjs
 node docker/check-image.mjs proxmox-backup:local
 ```
 
-镜像核对涵盖当前可执行适配、构建与测试配置、原生程序及固定 CLI；人类说明文档不参与运行版本核对。
+镜像核对涵盖当前共享源码、可执行适配、构建与测试配置、原生程序及固定 CLI；人类说明文档不参与运行版本核对。
 
 ### 测试与验收
 

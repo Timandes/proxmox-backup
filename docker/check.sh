@@ -35,6 +35,7 @@ cleanup() {
 trap cleanup EXIT
 acceptance up -d --wait --wait-timeout 240 prepare pbs app
 acceptance run --rm --no-deps verify
+acceptance up -d --no-deps --force-recreate --wait --wait-timeout 240 pbs
 acceptance up -d --no-deps --force-recreate --wait --wait-timeout 90 app
 acceptance run --rm --no-deps verify --verify-restart
 acceptance stop app

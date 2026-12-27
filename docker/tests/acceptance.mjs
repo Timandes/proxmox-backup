@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {X509Certificate,createHash} from 'node:crypto';
+import {runCli} from '../../proxmox-backup-cli.mjs';
 
 const base=process.env.PB_TEST_APP_URL??'http://app:4173',prefix='/app/proxmox-backup/api/';
 let csrf='';
@@ -42,7 +43,12 @@ if(process.argv.includes('--verify-restart')){
   const source=shares.find(s=>s.label==='source'),destination=shares.find(s=>s.label==='restore');
   assert(source?.readable&&!source.writable);assert(destination?.writable);
   const fingerprint=new X509Certificate(await readFile('/fixture/certs/proxy.pem')).fingerprint256.toLowerCase();
-  const {target}=await request('targets',{method:'POST',expected:201,body:{name:'Local isolated PBS',host:'pbs',port:8007,datastore:'acceptance',namespace:'',authMethod:'password',username:'acceptance@pbs',secret:'local-isolated-acceptance-password',fingerprint}});
+  const namespace='docker-acceptance';
+  const credentials={host:'pbs',port:8007,datastore:'acceptance',namespace,authMethod:'password',username:'acceptance@pbs',secret:'local-isolated-acceptance-password',fingerprint};
+  const cli=command=>runCli('/usr/local/bin/proxmox-backup-client',[...command,'--repository','acceptance@pbs@pbs:8007:acceptance'],credentials,{credential:credentials.secret,remainingMs:()=>30000,tempDir:'/tmp'});
+  await cli(['namespace','create',namespace]);
+  let {target}=await request('targets',{method:'POST',expected:201,body:credentials});
+  assert.equal(target.name,'pbs:8007/'+namespace);
   assert.equal(JSON.stringify(target).includes('local-isolated-acceptance-password'),false);
   await request(`targets/${target.id}/test`,{method:'POST',body:{expectedRevision:target.revision}});
   let {task}=await request('tasks',{method:'POST',expected:201,body:{name:'Docker acceptance',type:'backup',targetId:target.id,config:{shareId:source.id,source:''}}});
@@ -74,6 +80,39 @@ if(process.argv.includes('--verify-restart')){
   task=await taskById(task.id);
   await request(`tasks/${task.id}/schedule`,{method:'POST',body:{expectedRevision:task.expectedRevision,schedule:{...schedule,enabled:false}}});
   console.log('PASS actual scheduler triggered real PBS backup; schedule disabled after acceptance');
+  await waitFor(async()=>{const {runs}=await request(`tasks/${task.id}/runs`);return !runs.some(r=>['queued','running','stopping'].includes(r.state));},'scheduled group idle');
+  task=await taskById(task.id);
+  const guards=[];
+  const {target:rootTarget}=await request('targets',{method:'POST',expected:201,body:{...credentials,namespace:'',name:'Root namespace control'}});
+  for(const [name,targetId] of [['Same namespace control',target.id],['Root namespace control',rootTarget.id]]){
+    const {task:guard}=await request('tasks',{method:'POST',expected:201,body:{name,type:'backup',targetId,config:{shareId:source.id,source:''}}});
+    const {run:guardRun}=await request(`tasks/${guard.id}/run`,{method:'POST',expected:202,body:{expectedRevision:guard.expectedRevision}});await finished(guard.id,guardRun);
+    const current=await taskById(guard.id);guards.push({task:current,snapshots:(await request(`tasks/${guard.id}/snapshots`,{method:'POST',body:{expectedRevision:current.expectedRevision}})).snapshots});
+  }
+  const body=()=>({snapshot:snapshot.snapshot,expectedRevision:task.expectedRevision});
+  await request(`tasks/${task.id}/snapshots/delete`,{method:'POST',expected:400,body:{...body(),snapshot:guards[0].snapshots[0].snapshot}});
+  await cli(['snapshot','protected','update',snapshot.snapshot,'true','--ns',namespace]);
+  const protectedRows=(await request(`tasks/${task.id}/snapshots`,{method:'POST',body:{expectedRevision:task.expectedRevision}})).snapshots;
+  assert(protectedRows.find(s=>s.snapshot===snapshot.snapshot)?.protected);
+  const protectedResult=await request(`tasks/${task.id}/snapshots/delete`,{method:'POST',expected:409,body:body()});assert.equal(protectedResult.error,'snapshot_protected');
+  // Fixture setup only: the product never removes protection on its own.
+  await cli(['snapshot','protected','update',snapshot.snapshot,'false','--ns',namespace]);
+  ({target}=await request(`targets/${target.id}`,{method:'POST',body:{...credentials,name:target.name,username:'reader@pbs',secret:'local-isolated-reader-password',expectedRevision:target.revision}}));
+  task=await taskById(task.id);
+  const denied=await request(`tasks/${task.id}/snapshots/delete`,{method:'POST',expected:502,body:body()});assert.equal(denied.error,'cli_permission_denied');
+  ({target}=await request(`targets/${target.id}`,{method:'POST',body:{...credentials,name:target.name,expectedRevision:target.revision}}));task=await taskById(task.id);
+  let before=(await request(`tasks/${task.id}/snapshots`,{method:'POST',body:{expectedRevision:task.expectedRevision}})).snapshots;
+  assert(before.length>=2);const historyCount=(await request(`tasks/${task.id}/runs`)).runs.length;
+  const deleted=await request(`tasks/${task.id}/snapshots/delete`,{method:'POST',body:body()});assert.deepEqual(deleted,{deleted:true,snapshot:snapshot.snapshot});
+  let remaining=(await request(`tasks/${task.id}/snapshots`,{method:'POST',body:{expectedRevision:task.expectedRevision}})).snapshots;
+  assert.deepEqual(remaining,before.filter(s=>s.snapshot!==snapshot.snapshot));
+  for(const guard of guards){const current=await taskById(guard.task.id);assert.deepEqual((await request(`tasks/${current.id}/snapshots`,{method:'POST',body:{expectedRevision:current.expectedRevision}})).snapshots,guard.snapshots);}
+  for(const row of remaining)await request(`tasks/${task.id}/snapshots/delete`,{method:'POST',body:{snapshot:row.snapshot,expectedRevision:task.expectedRevision}});
+  assert.deepEqual((await request(`tasks/${task.id}/snapshots`,{method:'POST',body:{expectedRevision:task.expectedRevision}})).snapshots,[]);
+  assert.equal((await request(`tasks/${task.id}/runs`)).runs.length,historyCount);assert(await taskById(task.id));
+  for(const file of ['alpha.txt','binary.bin','nested/中文.txt'])assert.equal(sha(await readFile(join('/fixture/source',file))),sha(await readFile(join('/fixture/restore/restored',file))));
+  console.log('PASS namespace isolation, protected/permission rejection, exact and last snapshot deletion; other groups, history and source hashes preserved');
+
   await writeFile('/fixture/results/receipt.json',JSON.stringify({targetId:target.id,taskId:task.id,shareId:source.id,runIds:[backup.id,scheduled.id],restoreTaskId:restore.task.id},null,2));
   const tree=await readdir('/fixture/restore');assert.deepEqual(tree,['restored'],'no leftover restore workspaces');
   console.log('PASS no leftover restore staging directories');

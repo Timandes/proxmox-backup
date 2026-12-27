@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-      - name: Verify original source and build context
+      - name: Verify current project build context
         run: |
           node docker/verify-upstream.mjs
           node docker/context.mjs

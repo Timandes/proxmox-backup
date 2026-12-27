@@ -25,6 +25,8 @@
 !docker/design.md
 !docker/entrypoint.mjs
 !docker/install-cli.mjs
+!docker/local-compose.yaml
+!docker/local.sh
 !docker/mounts.mjs
 !docker/plan.md
 !docker/project-files.json

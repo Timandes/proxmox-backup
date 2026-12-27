@@ -1,0 +1,11 @@
+# Local disposable PBS and application. Combine with test-compose.yaml.
+# Published ports belong to the selected Docker host (a Linux VM on macOS).
+services:
+  app:
+    ports:
+      - "127.0.0.1:${PB_LOCAL_PORT:-4173}:4173"
+    restart: unless-stopped
+  pbs:
+    ports:
+      - "127.0.0.1:${PB_LOCAL_PBS_PORT:-18007}:8007"
+    restart: unless-stopped

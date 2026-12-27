@@ -27,6 +27,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - pbs-data:/backup
+      - pbs-config:/etc/proxmox-backup
       - certs:/fixture
     healthcheck:
       test: ["CMD-SHELL", "test -f /run/pb-acceptance-ready && curl --fail --silent --cacert /etc/proxmox-backup/proxy.pem https://pbs:8007/ >/dev/null"]
@@ -67,4 +68,5 @@ volumes:
   restore:
   results:
   pbs-data:
+  pbs-config:
   certs:
