@@ -22,7 +22,7 @@ export function connectionOf(value){
 }
 export function validateTarget(body,{old}={}){
   if(!only(body,['name',...connectionFields,'secret','expectedRevision']))fail('invalid_connection');
-  const connection=connectionOf(body),name=nameOf(unnamed(body.name)?`${connection.host.includes(':')?'['+connection.host+']':connection.host}:${connection.port}/${connection.namespace||'Root'}`:body.name,512);
+  const connection=connectionOf(body),name=nameOf(body.name===undefined&&old?old.name:unnamed(body.name)?`${connection.host.includes(':')?'['+connection.host+']':connection.host}:${connection.port}/${connection.namespace||'Root'}`:body.name,512);
   const identityChanged=old&&(old.connection.authMethod!==connection.authMethod||old.connection.tokenId!==connection.tokenId||old.connection.username!==connection.username);
   if((!old||identityChanged)&&typeof body.secret!=='string')fail('credential_missing',409);
   const secret=body.secret===undefined?old?.secret:body.secret;

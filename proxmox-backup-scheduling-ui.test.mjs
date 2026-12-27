@@ -129,7 +129,7 @@ test('restore draft survives shares-only query failure but closes on confirmed r
  const dom=await mount(BackupApp,{secure:true,embedded:false});try{
  await dom.click(button(dom.container,'快照与恢复'));await dom.click(button(dom.container,'读取快照'));await dom.submit(dom.container.querySelector('form'));await dom.click(button(dom.container,'恢复到新目录'));
  await dom.change(dom.container.querySelector('[aria-label="快照归档"]'),'data.pxar');await dom.change(dom.container.querySelector('[aria-label="恢复目标共享"]'),'dest');await dom.change(dom.container.querySelector('[name="destination"]'),'unsaved-new-dir');
- shareMode='fail';await dom.flush(()=>new Promise(resolve=>setTimeout(resolve,2600)));assert.equal(dom.container.querySelector('[name="destination"]')?.value,'unsaved-new-dir','unknown shares must not revoke the draft');assert(dom.container.querySelector('[aria-label="恢复目标共享"]').textContent.includes('Restore destination'));
+ shareMode='fail';await dom.flush(()=>new Promise(resolve=>setTimeout(resolve,2600)));assert.equal(dom.container.querySelector('[name="destination"]')?.value,'unsaved-new-dir','unknown shares must not revoke the draft');assert(dom.container.querySelector('[aria-label="恢复目标共享"]').textContent.includes('Restore destination'));assert.equal(dom.container.querySelector('form .primary').disabled,true,'unknown destination permissions must block restore submission while retaining draft');
  shareMode='revoked';await dom.flush(()=>new Promise(resolve=>setTimeout(resolve,2600)));assert(!dom.container.querySelector('[name="destination"]'));assert(dom.container.textContent.includes('共享授权已撤回'));
  }finally{await dom.close();}
 });

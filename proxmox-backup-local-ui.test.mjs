@@ -75,3 +75,8 @@ test('legacy run history also displays local time and schedule preview explains 
  const dom=await mount(ScheduleForm,{task,secure:true,onSave:value=>saved=value});
  try{await dom.click([...dom.container.querySelectorAll('button')].find(b=>b.textContent==='预览未来执行时间'));assert.match(dom.container.textContent,/浏览器本地时区显示；计划按 Europe\/Berlin 执行/);await dom.submit(dom.container.querySelector('form'));assert.equal(saved.timeZone,'Europe/Berlin');}finally{await dom.close();}
 });
+test('editing a target with omitted name preserves its saved label while explicitly clearing regenerates it',()=>{
+ const old={name:'Existing saved label',connection:{...connection,namespace:'old'},secret:connection.secret};delete old.connection.secret;
+ assert.equal(validateTarget({...connection,namespace:'new'},{old}).name,'Existing saved label');
+ assert.equal(validateTarget({...connection,namespace:'new',name:''},{old}).name,'backup.example.com:8007/new');
+});
