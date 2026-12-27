@@ -24,6 +24,8 @@
 
 版本标签不更新 `latest`；`latest` 始终代表最近成功验收的 `main` 构建。版本号独立于保留不变的原项目包版本，允许容器适配单独发布。使用受信任的不可变版本标签，不要移动已发布标签。
 
+自动发布验收需要分别实际推送 `main` 和单个新版本标签，并在 Actions 运行记录中确认事件为 `push`、提交 SHA 与推送一致、完整验收及 GHCR 推送均成功。`workflow_dispatch` 只用于手动构建，不替代自动触发的验证。
+
 工作流固定官方 Actions 提交、使用自动 `GITHUB_TOKEN` 与 `packages: write` 权限，无需配置个人 Token。先构建测试/生产镜像和隔离真实 PBS，再运行 `docker/check.sh --no-build`，全部通过后直接推送刚验收过的同一生产镜像。PR 不执行登录/发布。首次创建 GHCR package 后需要将 package 可见性设为 public，仓库公开不会自动改变 package 可见性。
 
 直接使用已发布镜像时，在下方准备目录后运行：
