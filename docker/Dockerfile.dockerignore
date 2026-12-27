@@ -1,4 +1,4 @@
-# Generated from docker/upstream.json and docker/context-files.json.
+# Generated from docker/project-files.json and docker/context-files.json.
 **
 !.github/workflows/ci.yml
 !.gitignore
@@ -27,6 +27,7 @@
 !docker/install-cli.mjs
 !docker/mounts.mjs
 !docker/plan.md
+!docker/project-files.json
 !docker/proxy.mjs
 !docker/runtime.mjs
 !docker/source-tests.Dockerfile

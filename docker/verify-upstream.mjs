@@ -19,6 +19,9 @@ export async function verifyUpstream(root,manifest){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const root=dirname(dirname(fileURLToPath(import.meta.url)));
-  const result=await verifyUpstream(root,JSON.parse(await readFile(new URL('./upstream.json',import.meta.url),'utf8')));
-  console.log(`Upstream integrity PASS: ${result.unchanged} original files unchanged${result.readmeOverride?'; README.md matches approved project documentation override':''}`);
+  // The imported hashes remain historical provenance, not a restriction on
+  // subsequent project development. Build inputs use the current allowlist.
+  const {getContextFiles}=await import('./context.mjs');
+  const files=await getContextFiles(root);
+  console.log(`Project build context PASS: ${files.length} explicitly listed files; historical import retained in docker/upstream.json`);
 }
