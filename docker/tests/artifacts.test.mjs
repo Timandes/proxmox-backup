@@ -24,3 +24,13 @@ test('artifact verification accepts deliberate source iteration but detects sour
  assert.equal((await verifyArtifact(root)).upstream,'historical-import');
  await writeFile(root+'/app.mjs','unbuilt later change');await assert.rejects(()=>verifyArtifact(root),/mismatch/i);
 });
+test('host image verification detects changed shared source even when import provenance and Docker files match',async t=>{
+ const {assertProjectRecord}=await import('../artifacts.mjs');assert.equal(typeof assertProjectRecord,'function');
+ const root=await realpath(await mkdtemp('/tmp/pb-host-artifact-'));t.after(()=>rm(root,{recursive:true,force:true}));await mkdir(root+'/docker');
+ await writeFile(root+'/docker/project-files.json',JSON.stringify({files:['app.mjs']}));
+ await writeFile(root+'/docker/context-files.json',JSON.stringify({files:['docker/project-files.json','docker/context-files.json']}));
+ await writeFile(root+'/app.mjs','build');const {createHash}=await import('node:crypto');
+ const {getContextFiles}=await import('../context.mjs');const {readFile}=await import('node:fs/promises');
+ const record=await Promise.all((await getContextFiles(root)).map(async path=>({path,sha256:createHash('sha256').update(await readFile(root+'/'+path)).digest('hex')})));
+ await assertProjectRecord(root,record);await writeFile(root+'/app.mjs','unbuilt feature');await assert.rejects(()=>assertProjectRecord(root,record),/mismatch|stale/i);
+});

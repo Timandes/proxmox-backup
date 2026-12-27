@@ -5,6 +5,11 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {getContextFiles} from './context.mjs';
 
 const digest=async file=>createHash('sha256').update(await readFile(file)).digest('hex');
+const projectRecord=async root=>Promise.all((await getContextFiles(root)).map(async path=>({path,sha256:await digest(resolve(root,path))})));
+export async function assertProjectRecord(root,record){
+  const runtime=rows=>rows.filter(({path})=>!path.endsWith('.md'));
+  if(!Array.isArray(record)||JSON.stringify(runtime(await projectRecord(root)))!==JSON.stringify(runtime(record)))throw new Error('Stale project sources: artifact mismatch');
+}
 export async function dockerRecord(root){
   const {verified}=JSON.parse(await readFile(resolve(root,'docker/context-files.json'),'utf8'));
   return Promise.all(verified.map(async path=>({path,sha256:await digest(resolve(root,path))})));
@@ -14,7 +19,7 @@ export async function assertDockerRecord(root,record){
 }
 export async function recordArtifact(root,{cli=true}={}){
   const manifest=JSON.parse(await readFile(resolve(root,'docker/upstream.json'),'utf8'));
-  const source=await Promise.all((await getContextFiles(root)).map(async path=>({path,sha256:await digest(resolve(root,path))})));
+  const source=await projectRecord(root);
   const native=[];for(const path of ['bin/pb-cli','bin/pb-publish','bin/pb-cleanup','bin/pb-run'])native.push({path,sha256:await digest(resolve(root,path))});
   return {node:process.versions.node,upstream:manifest.commit,sourceManifest:await digest(resolve(root,'docker/upstream.json')),source,docker:await dockerRecord(root),native,cli:cli?await digest('/opt/pbs-client/usr/bin/proxmox-backup-client'):null,tini:cli?await digest('/usr/bin/tini'):null};
 }
