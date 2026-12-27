@@ -3,6 +3,10 @@
 set -eu
 mkdir -p /run/proxmox-backup /run/proxmox-backup/lock /backup
 chown backup:backup /run/proxmox-backup /run/proxmox-backup/lock /backup
+# The fixture starts daemons directly, without the installed system services.
+# Create their state/log parents before the unprivileged proxy starts.
+install -d -o backup -g backup -m 0755 /var/lib/proxmox-backup \
+  /var/lib/proxmox-backup/rrdb /var/lib/proxmox-backup/rrdb/stat /var/log/proxmox-backup
 proxmox-backup-manager cert update --force >/dev/null
 mkdir -p /fixture
 cp /etc/proxmox-backup/proxy.pem /fixture/proxy.pem
