@@ -36,3 +36,9 @@ test('accepted deletion freezes target and rejects concurrent deletion until sup
  }finally{finish();await pending;}
  const task=(await f.workflow.list())[0];await f.workflow.deleteSnapshot(1000,task.id,{snapshot:f.snapshot,expectedRevision:task.expectedRevision});assert.equal(f.plans.at(-1).connection.namespace,'new');
 });
+test('unknown worker exit remains uncertain and keeps same remote group blocked',async t=>{
+ const f=await fixture(t);f.setExecute(async()=>{throw Object.assign(Error('raw private failure'),{exitUncertain:true,code:'cli_failed'});});
+ const body={snapshot:f.snapshot,expectedRevision:f.task.expectedRevision};
+ await assert.rejects(f.workflow.deleteSnapshot(1000,f.task.id,body),{code:'snapshot_delete_uncertain'});
+ await assert.rejects(f.workflow.deleteSnapshot(1000,f.task.id,body),{code:'operation_busy'});
+});

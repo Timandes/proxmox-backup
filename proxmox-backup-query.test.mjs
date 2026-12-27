@@ -101,3 +101,17 @@ test("query close immediately stops live handles while another registration is p
     await rm(dir, { recursive: true, force: true });
   }
 });
+test('query failure does not settle before its supervisor proves actual exit',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'pb-query-proof-'));let exit,started;
+ const gate=new Promise(r=>exit=r),atLaunch=new Promise(r=>started=r);
+ const manager={recover:async()=>[],close:async()=>{},launch:async()=>{started();return {result:Promise.reject(Error('private result failure')),exited:gate,terminate:async()=>{exit();}};}};
+ const q=createQueryManager({stateDir:dir,manager});let settled=false;
+ const pending=q.execute({query:'deleteSnapshot'}).catch(e=>e).finally(()=>settled=true);await atLaunch;await new Promise(setImmediate);await new Promise(setImmediate);
+ try{assert.equal(settled,false,'failed result is not proof of process exit');}finally{exit();await pending;await q.close();await rm(dir,{recursive:true,force:true});}
+});
+test('failed supervisor exit proof is reported as uncertain without leaking raw errors',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'pb-query-unproven-'));
+ const manager={recover:async()=>[],close:async()=>{},launch:async()=>({result:Promise.reject(Error('private raw result')),exited:Promise.reject(Error('private raw exit')),terminate:async()=>{}})};
+ const q=createQueryManager({stateDir:dir,manager});
+ try{await assert.rejects(q.execute({query:'deleteSnapshot'}),e=>e.exitUncertain===true&&e.code==='cli_failed'&&!e.message.includes('private'));}finally{await q.close();await rm(dir,{recursive:true,force:true});}
+});

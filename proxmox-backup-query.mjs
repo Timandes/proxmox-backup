@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRunProcessManager } from "./proxmox-backup-run-process.mjs";
 import { fail } from "./proxmox-backup-model.mjs";
+import {safeDetail} from './proxmox-backup-errors.mjs';
 function createQueryManager({ stateDir, getRuntime, manager = createRunProcessManager({ stateDir, getRuntime, workerPath: fileURLToPath(new URL("./proxmox-backup-query-worker.mjs", import.meta.url)) }) }) {
   let recovery, closed = false;
   const launches = /* @__PURE__ */ new Set();
@@ -39,6 +40,9 @@ function createQueryManager({ stateDir, getRuntime, manager = createRunProcessMa
       launches.add(launching);
       try {
         handle = await launching;
+      } catch(error) {
+        error.exitUncertain=error.exited!==true;
+        throw error;
       } finally {
         launches.delete(launching);
       }
@@ -50,10 +54,15 @@ function createQueryManager({ stateDir, getRuntime, manager = createRunProcessMa
       combined.addEventListener("abort", stop, { once: true });
       if (combined.aborted || closed) stop();
       try {
-        const [outcome] = await Promise.all([handle.result, handle.exited]);
+        // A failed result is not an OS-exit proof. Mutation callers must keep
+        // their exclusion until the supervisor confirms all descendants exited.
+        const [result,exit] = await Promise.allSettled([handle.result, handle.exited]);
+        if(exit.status!=='fulfilled')throw Object.assign(new Error('cli_failed'),{code:'cli_failed',status:502,exitUncertain:true});
         if (controller.signal.aborted) fail("cli_timeout", 504);
         if (signal?.aborted) fail("operation_interrupted", 409);
-        if (outcome.state !== "succeeded") fail(outcome.detail ?? "cli_failed", 502);
+        if(result.status!=='fulfilled')fail('cli_failed',502);
+        const outcome=result.value;
+        if (outcome.state !== "succeeded") fail(safeDetail(outcome.detail), 502);
         return outcome.result;
       } finally {
         handles.delete(handle);

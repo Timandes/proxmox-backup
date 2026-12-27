@@ -832,3 +832,9 @@ test('snapshot mutation reservation blocks later manual, scheduled and repeated 
  }finally{gate.resolve('done');await deletion;}
  assert.equal(await f.executor.withSnapshotMutation(resource,async()=>42),42);
 });
+test('unproven snapshot worker exit retains remote mutation claim until service recovery',async t=>{
+ const f=await fixture(t,createExecutor),source=await f.task();const {snapshotGroupResource}=await import('./proxmox-backup-snapshots.mjs');const resource=snapshotGroupResource(f.target,source.config.backupId);
+ await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{throw Object.assign(Error('uncertain'),{exitUncertain:true});}));
+ await assert.rejects(f.executor.submit(f.request(source)),{code:'operation_busy'});
+ await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{}),{code:'operation_busy'});
+});

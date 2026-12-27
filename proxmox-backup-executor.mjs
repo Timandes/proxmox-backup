@@ -173,7 +173,10 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   });
   // The operation resolves only after its supervised worker proves OS exit.
   // Do not hold the executor queue across remote I/O: other groups can run.
-  try{return await operation();}finally{await serial(async()=>{mutations.delete(resource);});}
+  let release=true;
+  try{return await operation();}
+  catch(error){if(error.exitUncertain===true)release=false;throw error;}
+  finally{if(release)await serial(async()=>{mutations.delete(resource);});}
  }
  async function stop(){
   closed=true;await recovery;
