@@ -172,6 +172,7 @@
 !proxmox-backup-service.test.mjs
 !proxmox-backup-shares.mjs
 !proxmox-backup-shares.test.mjs
+!proxmox-backup-snapshot-ui.test.mjs
 !proxmox-backup-snapshot-workflow.test.mjs
 !proxmox-backup-snapshots.mjs
 !proxmox-backup-snapshots.test.mjs
@@ -209,6 +210,7 @@
 !src/proxmox-backup-panels.jsx
 !src/proxmox-backup-schedule-form.jsx
 !src/proxmox-backup-scheduling-settings.jsx
+!src/proxmox-backup-snapshot-ui.jsx
 !src/proxmox-backup-targets.jsx
 !src/proxmox-backup-ui-state.mjs
 !src/proxmox-backup-ui.jsx
