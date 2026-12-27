@@ -838,3 +838,19 @@ test('unproven snapshot worker exit retains remote mutation claim until service 
  await assert.rejects(f.executor.submit(f.request(source)),{code:'operation_busy'});
  await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{}),{code:'operation_busy'});
 });
+test('equivalent IPv6 target edit cannot bypass an active backup remote exclusion',async t=>{
+ const f=await fixture(t,createExecutor),body={name:'IPv6',host:'2001:db8::1',port:8007,datastore:'main',namespace:'',authMethod:'token',tokenId:'fixture@pbs!desktop',fingerprint:''};
+ let target=await f.store.updateTarget(f.target.id,{...body,expectedRevision:f.target.revision});const source=await f.task();await f.executor.submit(f.request(source));await flush();await until(()=>f.handles.length===1);
+ target=await f.store.updateTarget(target.id,{...body,host:'2001:0db8:0:0:0:0:0:1',expectedRevision:target.revision});
+ const {snapshotGroupResource}=await import('./proxmox-backup-snapshots.mjs');
+ await assert.rejects(f.executor.withSnapshotMutation(snapshotGroupResource(target,source.config.backupId),async()=>{}),{code:'operation_busy'});
+});
+test('duplicate IPv6 target cannot bypass an active restore remote exclusion',async t=>{
+ const f=await fixture(t,createExecutor),body={name:'IPv6',host:'2001:db8::1',port:8007,datastore:'main',namespace:'',authMethod:'token',tokenId:'fixture@pbs!desktop',fingerprint:''};
+ const target=await f.store.updateTarget(f.target.id,{...body,expectedRevision:f.target.revision}),source=await f.task();
+ const alias=await f.store.createTarget({...body,host:'2001:0db8:0:0:0:0:0:1',secret:'private'});
+ const restore=await f.store.createTask({name:'Alias restore',type:'restore',targetId:alias.id,config:{snapshot:'host/'+source.config.backupId+'/2030-01-01T00:00:00Z',archive:'data.pxar',destinationShareId:'dest',destination:'copy'}},{creatorUid:0});
+ await f.executor.submit(f.request(restore));await flush();await until(()=>f.handles.length===1);
+ const {snapshotGroupResource}=await import('./proxmox-backup-snapshots.mjs');
+ await assert.rejects(f.executor.withSnapshotMutation(snapshotGroupResource(target,source.config.backupId),async()=>{}),{code:'operation_busy'});
+});

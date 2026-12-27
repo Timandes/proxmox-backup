@@ -42,3 +42,8 @@ test('unknown worker exit remains uncertain and keeps same remote group blocked'
  await assert.rejects(f.workflow.deleteSnapshot(1000,f.task.id,body),{code:'snapshot_delete_uncertain'});
  await assert.rejects(f.workflow.deleteSnapshot(1000,f.task.id,body),{code:'operation_busy'});
 });
+test('missing worker acknowledgement after proven exit is uncertain while remote query remains available',async t=>{
+ const f=await fixture(t);f.setExecute(async plan=>{if(plan.query==='snapshots')return [];throw Object.assign(Error('no worker result'),{code:'cli_failed'});});
+ await assert.rejects(f.workflow.deleteSnapshot(1000,f.task.id,{snapshot:f.snapshot,expectedRevision:f.task.expectedRevision}),{code:'snapshot_delete_uncertain'});
+ assert.deepEqual(await f.workflow.snapshots(1000,f.task.id,{}),[]);
+});

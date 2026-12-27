@@ -226,7 +226,7 @@ function createWorkflow({ stateDir, cliPath, shares, clock = Date.now, timeout =
         try{return await queries.execute({query:'deleteSnapshot',backupId:task.config.backupId,snapshot:body.snapshot,connection:connection(current.target),credential:current.secret},{signal,timeout:Math.min(timeout,30000)});}
         catch(error){
           if(error.exitUncertain===true)throw Object.assign(new Error('snapshot_delete_uncertain'),{code:'snapshot_delete_uncertain',status:502,exitUncertain:true});
-          if(['cli_timeout','operation_interrupted'].includes(error.code))fail('snapshot_delete_uncertain',502);
+          if(['cli_timeout','operation_interrupted','cli_failed'].includes(error.code))fail('snapshot_delete_uncertain',502);
           throw error;
         }
       });

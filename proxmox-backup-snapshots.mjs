@@ -4,7 +4,7 @@ import {validSnapshot} from './proxmox-backup-history.mjs';
 import {fail} from './proxmox-backup-model.mjs';
 
 export const snapshotGroupResource=(target,backupId)=>JSON.stringify([
-  target.host.toLowerCase(),target.port,target.datastore,target.namespace??'','host',backupId,
+  new URL('http://'+(target.host.includes(':')?'['+target.host+']':target.host)+'/').hostname.toLowerCase(),target.port,target.datastore,target.namespace??'','host',backupId,
 ]);
 
 export function assertTaskSnapshot(snapshot,backupId){
@@ -45,7 +45,9 @@ export async function forgetSnapshot(plan,options){
   if(row.protected===true)fail('snapshot_protected',409);
   try{await call(['snapshot','forget',plan.snapshot]);}
   catch(error){
-    if(['snapshot_protected','snapshot_not_found','cli_permission_denied','cli_auth_failed','cli_tls_failed','cli_connect_failed'].includes(error.code))throw error;
+    // Only explicit server rejection proves this attempt did not delete. A
+    // reset/TLS failure may arrive after the server committed the mutation.
+    if(['snapshot_protected','snapshot_not_found','cli_permission_denied','cli_auth_failed'].includes(error.code))throw error;
     fail('snapshot_delete_uncertain',502);
   }
   return {deleted:true,snapshot:plan.snapshot};
