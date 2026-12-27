@@ -2,6 +2,14 @@
 
 日期：2026-12-26。原项目基线：`4cba8d1d06b188ad312ae096d415731d1d0bc3db`（0.2.1），174 个原跟踪文件。
 
+## GitHub 自动事件排查（2026-12-27）
+
+初始自动推送没有产生 Actions 检查套件，只有手动运行。已核实 Git 和 gh 使用相同的 Timandes 用户 OAuth 身份，具备 repo/workflow 权限；没有使用会抑制自动触发的 GITHUB_TOKEN。远端工作流字节与本地一致，仓库 Actions 开启，Docker 工作流 active，分支过滤匹配 main，提交没有 skip 标记。
+
+单独给 on 键加引号仍未触发，不能把 YAML 1.1 的解析差异当成根因，因此撤销该实验。重新启用 Docker 工作流，并用临时无过滤 push 探针重新登记工作流后，原 Docker 工作流 ID 收到真实 push 事件：[首个自动 main 运行](https://github.com/Timandes/proxmox-backup/actions/runs/52046873849)，对应 c5b0248；该中间构建主动取消，由移除探针后的正式推送重新验收。现象定位在仓库端自动事件登记/索引链路，GitHub 外部 API 没有提供更细的内部故障原因。
+
+最终保留原 main/版本标签触发规则，移除临时探针；发布验证要求分别实际推送 main 与新版本标签，确认 event=push、SHA 匹配、完整回归与真实 PBS 验收通过、GHCR 推送成功，并匿名核对镜像版本/提交元数据。不会用 workflow_dispatch 的成功代替自动触发证据。实际记录见 [Docker push 运行列表](https://github.com/Timandes/proxmox-backup/actions/workflows/docker.yml?query=event%3Apush)。私有原始诊断证据保存在忽略目录 docker/.local/publication-audit/。
+
 ## 最终制品
 
 - 本机镜像：`proxmox-backup:local`，linux/amd64。
