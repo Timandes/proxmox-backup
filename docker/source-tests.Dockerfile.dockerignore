@@ -47,6 +47,7 @@
 !docker/tests/mounts.test.mjs
 !docker/tests/proxy.test.mjs
 !docker/tests/runtime.test.mjs
+!docker/tests/upstream.test.mjs
 !docker/upstream.json
 !docker/verify-upstream.mjs
 !docs/0.2.2-real-device-acceptance.md

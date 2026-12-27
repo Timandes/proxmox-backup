@@ -10,6 +10,10 @@
 
 最终保留原 main/版本标签触发规则，移除临时探针；发布验证要求分别实际推送 main 与新版本标签，确认 event=push、SHA 匹配、完整回归与真实 PBS 验收通过、GHCR 推送成功，并匿名核对镜像版本/提交元数据。不会用 workflow_dispatch 的成功代替自动触发证据。实际记录见 [Docker push 运行列表](https://github.com/Timandes/proxmox-backup/actions/workflows/docker.yml?query=event%3Apush)。私有原始诊断证据保存在忽略目录 docker/.local/publication-audit/。
 
+## 根 README 的项目差异（2026-12-27）
+
+使用者明确允许根 README 因项目而不同。根 README 现为 Docker 项目的简介、快速启动、用户手册和开发者手册；docker/README.md 保留跳转入口。上游清单仍记录原 README 摘要，readmeOverride 只允许 README.md 并核对当前项目摘要；不能用于放行业务源码差异。其余 173 个原文件保持原内容、模式与相对路径。下方最初 174 文件一致的记录为该文档例外之前的验收结果。
+
 ## 最终制品
 
 - 本机镜像：`proxmox-backup:local`，linux/amd64。

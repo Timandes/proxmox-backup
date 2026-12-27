@@ -41,6 +41,7 @@
     "docker/tests/mounts.test.mjs",
     "docker/tests/proxy.test.mjs",
     "docker/tests/runtime.test.mjs",
+    "docker/tests/upstream.test.mjs",
     "docker/upstream.json",
     "docker/verify-upstream.mjs"
   ],
@@ -82,6 +83,7 @@
     "docker/tests/mounts.test.mjs",
     "docker/tests/proxy.test.mjs",
     "docker/tests/runtime.test.mjs",
+    "docker/tests/upstream.test.mjs",
     "docker/upstream.json",
     "docker/verify-upstream.mjs"
   ]

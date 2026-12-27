@@ -872,5 +872,10 @@
       "mode": "100644",
       "sha256": "3b7015fe0e9dee8f16bfb5cb7a1b597360dc750db868d1e79cfe8fac71873e6a"
     }
-  ]
+  ],
+  "readmeOverride": {
+    "path": "README.md",
+    "sha256": "49daf89b2110902fdc40899162843ce42a518699f59f5d82dae567e6cedd68dd",
+    "reason": "Explicit user approval: root README differs between projects; all other upstream files remain unchanged."
+  }
 }
