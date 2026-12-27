@@ -24,7 +24,14 @@ docker run --rm --platform linux/amd64 --init proxmox-backup:test \
   node scripts/check-proxmox-backup-scheduling.mjs /app
 PB_ACCEPTANCE_PROJECT="pb-acceptance-$(date +%s)-$$"
 acceptance() { compose -p "$PB_ACCEPTANCE_PROJECT" -f docker/test-compose.yaml "$@"; }
-cleanup() { acceptance down --volumes --remove-orphans; }
+cleanup() {
+  local status=$?
+  if [[ "$status" != 0 ]]; then
+    acceptance logs --no-color --tail=120 pbs app || true
+  fi
+  acceptance down --volumes --remove-orphans
+  exit "$status"
+}
 trap cleanup EXIT
 acceptance up -d --wait --wait-timeout 240 prepare pbs app
 acceptance run --rm --no-deps verify

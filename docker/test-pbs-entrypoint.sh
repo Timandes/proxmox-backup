@@ -16,7 +16,11 @@ trap stop INT TERM EXIT
 attempt=0
 until curl --fail --silent --cacert /etc/proxmox-backup/proxy.pem https://pbs:8007/ >/dev/null; do
   attempt=$((attempt + 1))
-  if [ "$attempt" -ge 60 ]; then exit 1; fi
+  if [ "$attempt" -ge 60 ]; then
+    echo 'Isolated PBS did not become ready; final TLS/HTTP diagnostic:' >&2
+    curl --fail --show-error --cacert /etc/proxmox-backup/proxy.pem https://pbs:8007/ >/dev/null || true
+    exit 1
+  fi
   sleep 1
 done
 if ! proxmox-backup-manager datastore list --output-format json | grep -q '"name":"acceptance"'; then
