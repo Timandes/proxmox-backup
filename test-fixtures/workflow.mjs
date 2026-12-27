@@ -34,7 +34,7 @@ export async function fixture(t,options={}) {
   };
   const cliPath=join(dir,'synthetic-cli.mjs');
   await writeFile(cliPath,`#!${process.execPath}
-import {readFileSync,writeFileSync,existsSync,cpSync,mkdirSync,openSync,closeSync,constants} from 'node:fs';
+import {readFileSync,writeFileSync,existsSync,rmSync,cpSync,mkdirSync,openSync,closeSync,constants} from 'node:fs';
 import assert from 'node:assert/strict';
 import {join,isAbsolute} from 'node:path';
 const a=process.argv.slice(2),store=${JSON.stringify(store)};
@@ -62,6 +62,8 @@ if(a[0]==='backup'){
  const row=existsSync(join(store,'snapshot.json'))?JSON.parse(readFileSync(join(store,'snapshot.json'))):null;
  assert(!row||a[2]==='host/'+row['backup-id']);
  console.log(JSON.stringify(row?[row]:[]));
+} else if(a[0]==='snapshot'&&a[1]==='forget'){
+ const row=JSON.parse(readFileSync(join(store,'snapshot.json')));assert.equal(a[2],'host/'+row['backup-id']+'/'+new Date(row['backup-time']*1000).toISOString().replace('.000Z','Z'));assert.equal(flag('--ns'),'test');rmSync(join(store,'snapshot.json'));
 } else if(a[0]==='snapshot'&&a[1]==='files'){
  console.log(JSON.stringify([{filename:'data.pxar.didx',size:17,'crypt-mode':'none'}]));
 } else if(a[0]==='restore'){

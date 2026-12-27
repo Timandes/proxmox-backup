@@ -1,6 +1,7 @@
 import {join,resolve} from 'node:path';
 import {safeDetail} from './proxmox-backup-errors.mjs';
 import {fail} from './proxmox-backup-model.mjs';
+import {snapshotGroupResource} from './proxmox-backup-snapshots.mjs';
 
 // The executor owns the terminal decision. The store owns acceptance sequence,
 // CAS, Task exclusion and scheduled FIFO/quota. Only OS exit releases a claim.
@@ -8,6 +9,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
  const now=typeof clock==='function'?clock:()=>clock.now();
  const later=clock.setTimeout?.bind(clock)??setTimeout,clear=clock.clearTimeout?.bind(clock)??clearTimeout;
  const entries=new Map(),resources=new Map(),pending=new Set(),launches=new Set();let recovery,backgroundError,closed=false,tail=Promise.resolve();
+ const mutations=new Set();
  const iso=()=>new Date(now()).toISOString();
  function serial(fn){const p=tail.then(fn);tail=p.catch(()=>{});return p;}
  function background(promise,launch=false){pending.add(promise);if(launch)launches.add(promise);void promise.catch(()=>{backgroundError??='storage_unavailable';}).finally(()=>{pending.delete(promise);launches.delete(promise);});}
@@ -111,6 +113,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   if(closed)fail('workflow_unavailable',503);
    if(backgroundError)fail('storage_unavailable',503);
    const resolved=await store.resolveTask(request.taskId,{canonical:true,allowMissingCredential:true}),{task}=resolved;
+   const remoteResource=snapshotGroupResource(resolved.target,task.type==='backup'?task.config.backupId:task.config.snapshot.split('/')[1]);
    const uid=task.executionUid??(request.trigger==='manual'?request.triggeredByUid:null);
    let duration=task.execution.timeoutSeconds*1000,deadline,prepared;
    if(request.trigger==='schedule'){
@@ -125,6 +128,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    return serial(async()=>{
    if(closed)fail('workflow_unavailable',503);
    if(backgroundError)fail('storage_unavailable',503);
+   if(mutations.has(remoteResource))fail('operation_busy',409);
    const admission=await store.admitRun(request,{now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
    const run=admission.run;
    if(admission.duplicate||run.state!=='queued')return run;
@@ -138,7 +142,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
     prepared.plan.config=structuredClone(bound.task.config);
    }
    prepared.plan.configurationKey=run.configurationKey;prepared.plan.executionUid=run.executionUid;
-   const e={run,plan:{...prepared.plan,runId:run.id},resource:prepared.resource,phase:'queued',controller:new AbortController(),acceptedMono,duration:Math.max(0,deadline-received)};
+   const e={run,plan:{...prepared.plan,runId:run.id},resource:prepared.resource,remoteResource,phase:'queued',controller:new AbortController(),acceptedMono,duration:Math.max(0,deadline-received)};
    entries.set(run.id,e);arm(e);
    for(const id of admission.stopRunIds){const old=entries.get(id);if(old)requestStop(old,'cancelled','operation_interrupted');}
    // Receipt never waits for launching, capacity, predecessor exit or outcome.
@@ -159,6 +163,18 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   await pump();
  });}
  async function settingsChanged(){await recover();return serial(pump);}
+ async function withSnapshotMutation(resource,operation){
+  await recover();
+  await serial(async()=>{
+   if(closed)fail('workflow_unavailable',503);
+   if(backgroundError)fail('storage_unavailable',503);
+   if(mutations.has(resource)||[...entries.values()].some(e=>e.remoteResource===resource))fail('operation_busy',409);
+   mutations.add(resource);
+  });
+  // The operation resolves only after its supervised worker proves OS exit.
+  // Do not hold the executor queue across remote I/O: other groups can run.
+  try{return await operation();}finally{await serial(async()=>{mutations.delete(resource);});}
+ }
  async function stop(){
   closed=true;await recovery;
   await serial(async()=>{for(const e of [...entries.values()]){if(e.phase==='queued')await settle(e,{state:'cancelled',detail:'operation_interrupted'});else requestStop(e,'interrupted','operation_interrupted');}});
@@ -171,5 +187,5 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   await tail;
   if(entries.size)fail('workflow_unavailable',503);
  }
- return {submit,configurationChanged,scheduleDisabled,settingsChanged,recover,stop};
+ return {submit,configurationChanged,scheduleDisabled,settingsChanged,withSnapshotMutation,recover,stop};
 }

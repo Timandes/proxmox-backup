@@ -48,6 +48,7 @@ export function createGatewayApp({cliPath = PB_CLI_PATH, timeout = 2500, stateDi
   const workflow = createWorkflow({cliPath,stateDir,shares,timeout:operationTimeout,clock,processes,queries,scheduler,getRuntime});
   app.locals.workflow=workflow;
   const errors = new Map([
+    ['snapshot_protected',409],['snapshot_not_found',404],['snapshot_delete_uncertain',502],
     ['target_not_found',404],['target_changed',409],['target_in_use',409],['credential_missing',409],['runtime_unsupported',503],['run_not_found',404],['invalid_task',400],['invalid_connection',400],['invalid_path',400],['unsafe_path',400],
     ['snapshot_not_allowed',400],['archive_not_allowed',400],['task_not_found',404],['task_changed',409],
     ['authorization_required',403],['authorization_unavailable',503],['workflow_unavailable',503],
@@ -109,6 +110,7 @@ export function createGatewayApp({cliPath = PB_CLI_PATH, timeout = 2500, stateDi
   for(const kind of ['run','backup','snapshots','restore']){
     app.post(PB_PREFIX+'/api/tasks/:id/'+kind,...json,precondition,action(async(req,uid,signal)=>{const value=await workflow[kind](uid,req.params.id,req.body,kind==='snapshots'?signal:undefined);return {status:kind==='snapshots'?200:202,body:kind==='restore'?value:{[kind==='snapshots'?'snapshots':'run']:value}};}));
   }
+  app.post(PB_PREFIX+'/api/tasks/:id/snapshots/delete',...json,precondition,action(async(req,uid,signal)=>({body:await workflow.deleteSnapshot(uid,req.params.id,req.body,signal)})));
   app.use(PB_PREFIX+'/api', (err,_req,res,_next)=>res.status(err.status===413?413:400).json({error:'invalid_task'}));
   app.use(PB_PREFIX + '/api', (_req, res) => res.status(404).json({error: 'not_found'}));
   app.use(PB_PREFIX, express.static(PB_DIST));

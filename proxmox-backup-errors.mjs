@@ -1,6 +1,7 @@
 // Stable, non-secret codes are the only diagnostics accepted by persistent history.
 const details=new Set([
   'invalid_task','invalid_connection','invalid_path','unsafe_path','snapshot_not_allowed',
+  'snapshot_protected','snapshot_not_found','snapshot_delete_uncertain',
   'archive_not_allowed','task_not_found','authorization_required','authorization_unavailable',
   'workflow_unavailable','platform_unsupported','cli_unavailable','cli_failed','cli_timeout',
   'cli_auth_failed','cli_permission_denied','cli_tls_failed','cli_connect_failed',
@@ -14,6 +15,8 @@ export const safeDetail=code=>RUN_DETAILS.has(code)?code:'cli_failed';
 
 export function classifyCliError(text){
   if(typeof text!=='string')return 'cli_failed';
+  if(/(?:snapshot|backup).*?(?:is protected|protected from)|cannot (?:remove|delete|forget).*?protected|protected (?:snapshot|backup)/i.test(text))return 'snapshot_protected';
+  if(/(?:snapshot|backup).*?(?:not found|does not exist)|no such (?:snapshot|backup)/i.test(text))return 'snapshot_not_found';
   if(/no space left on device|disk quota exceeded/i.test(text))return 'insufficient_space';
   if(/authentication failed|authentication failure|invalid (?:credentials|token)|(?:http\s*)?401\b|unauthorized|no ticket/i.test(text))return 'cli_auth_failed';
   if(/permission (?:check )?(?:failed|denied)|access denied|(?:http\s*)?403\b|forbidden|missing (?:privilege|permission)/i.test(text))return 'cli_permission_denied';

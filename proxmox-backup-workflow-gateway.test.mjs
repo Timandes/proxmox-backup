@@ -73,7 +73,7 @@ test('HTTP without Fetch Metadata uses a user and process bound CSRF token and r
 test('old browser clients without a task configuration precondition cannot submit secrets or overwrite tasks',async t=>{
   const {call,targetId}=await fixture(t);const metadata={name:'Guarded',type:'backup',config:{shareId:'share-test',source:''},targetId};
   const created=JSON.parse((await call('/tasks','POST',metadata,{...admin,...origin})).body).task;
-  for(const suffix of ['', '/backup','/snapshots','/restore','/schedule']){
+  for(const suffix of ['', '/backup','/snapshots','/snapshots/delete','/restore','/schedule']){
     const result=await call('/tasks/'+created.id+suffix,'POST',{...metadata,secret:'synthetic-stale-client'},{...admin,...origin});
     assert.equal(result.status,409);assert.deepEqual(JSON.parse(result.body),{error:'task_changed'});
   }
@@ -147,4 +147,18 @@ test('public_run_target_history_survives_target_edits_without_credentials',async
  assert.equal(response.status,200);const historical=JSON.parse(response.body).run;
  assert.deepEqual([historical.targetId,historical.targetRevision,historical.targetName,historical.targetSummary],[run.targetId,run.targetRevision,run.targetName,run.targetSummary]);
  assert(!response.body.includes('synthetic-target-secret'));assert(!response.body.includes('replacement-secret'));assert.equal(historical.credential,undefined);
+});
+test('snapshot deletion endpoint enforces identity same-origin JSON revision and exact body',async t=>{
+ const {call,targetId}=await fixture(t);
+ const created=JSON.parse((await call('/tasks','POST',{name:'Source',type:'backup',config:{shareId:'share-test',source:''},targetId},{...admin,...origin})).body).task;
+ const path='/tasks/'+created.id+'/snapshots/delete',body={snapshot:'host/'+created.config.backupId+'/2026-01-01T00:00:00Z',expectedRevision:created.expectedRevision};
+ assert.equal((await call(path,'POST',body,{})).status,401);
+ assert.equal((await call(path,'POST',body,{...admin,...origin,'x-trim-isadmin':'false'})).status,403);
+ assert.equal((await call(path,'POST',body,admin)).status,403);
+ assert.equal((await call(path,'POST',body,{...admin,...origin,'sec-fetch-site':'cross-site'})).status,403);
+ assert.equal((await call(path,'POST',body,{...admin,...origin,'content-type':'text/plain'})).status,415);
+ assert.equal((await call(path,'POST',{snapshot:body.snapshot},{...admin,...origin})).status,409);
+ assert.equal((await call(path,'POST',{...body,namespace:'other'},{...admin,...origin})).status,400);
+ assert.equal((await call(path,'POST',{...body,snapshot:body.snapshot+'/extra'},{...admin,...origin})).status,400);
+ assert.equal((await call('/tasks')).status,200);
 });

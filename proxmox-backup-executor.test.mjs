@@ -807,3 +807,28 @@ test("stop drains a launch pending before process reservation without leaving a 
   assert.equal(f.timers.size, 0);
   assert.equal((await f.store.getRun(task.id, run.id)).state, "interrupted");
 });
+
+test('snapshot mutation excludes active or queued remote references, including restores',async t=>{
+ const f=await fixture(t,createExecutor);assert.equal(typeof f.executor.withSnapshotMutation,'function');
+ const source=await f.task({scheduled:true});const snapshot='host/'+source.config.backupId+'/2030-01-01T00:00:00Z';
+ const restored=await f.task({type:'restore',config:{snapshot,archive:'data.pxar',destinationShareId:'dest',destination:'new'}});
+ const {snapshotGroupResource}=await import('./proxmox-backup-snapshots.mjs');const resource=snapshotGroupResource(f.target,source.config.backupId);
+ await f.executor.submit(f.request(restored));await flush();await until(()=>f.handles.length===1);
+ await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{}),{code:'operation_busy'});
+ f.handles[0].finish();await flush();
+ await f.store.saveSettings({scheduledConcurrency:1});const blocker=await f.task({scheduled:true});await f.executor.submit(f.request(blocker,'schedule'));await flush();
+ const run=await f.executor.submit(f.request(source,'schedule'));assert.equal(run.state,'queued');
+ await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{}),{code:'operation_busy'});
+});
+test('snapshot mutation reservation blocks later manual, scheduled and repeated deletes but not other groups',async t=>{
+ const f=await fixture(t,createExecutor);assert.equal(typeof f.executor.withSnapshotMutation,'function');
+ const source=await f.task({scheduled:true});const {snapshotGroupResource}=await import('./proxmox-backup-snapshots.mjs');const resource=snapshotGroupResource(f.target,source.config.backupId);
+ const gate=deferred(),entered=deferred();const deletion=f.executor.withSnapshotMutation(resource,async()=>{entered.resolve();return gate.promise;});await entered.promise;
+ try{
+  await assert.rejects(f.executor.submit(f.request(source)),{code:'operation_busy'});await assert.rejects(f.executor.submit(f.request(source,'schedule')),{code:'operation_busy'});
+  await assert.rejects(f.executor.withSnapshotMutation(resource,async()=>{}),{code:'operation_busy'});
+  const other=await f.task();await f.executor.submit(f.request(other));await flush();await until(()=>f.handles.length===1);f.handles[0].finish();
+  assert.equal((await f.store.listRuns(source.id)).length,0);
+ }finally{gate.resolve('done');await deletion;}
+ assert.equal(await f.executor.withSnapshotMutation(resource,async()=>42),42);
+});

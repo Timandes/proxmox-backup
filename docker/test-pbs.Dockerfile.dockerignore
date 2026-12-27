@@ -172,6 +172,9 @@
 !proxmox-backup-service.test.mjs
 !proxmox-backup-shares.mjs
 !proxmox-backup-shares.test.mjs
+!proxmox-backup-snapshot-workflow.test.mjs
+!proxmox-backup-snapshots.mjs
+!proxmox-backup-snapshots.test.mjs
 !proxmox-backup-space.mjs
 !proxmox-backup-space.test.mjs
 !proxmox-backup-state-safety.test.mjs

@@ -53,10 +53,10 @@
 
 **Interfaces:** `workflow.deleteSnapshot(uid,id,{snapshot,expectedRevision},signal)`；`executor.withSnapshotMutation(resource, callback)` 在与 Run 准入相同串行队列内占用远端组，并在 worker 证明退出后释放。备份与恢复 Run 均声明其远端组。`POST tasks/:id/snapshots/delete` 返回 `{deleted:true,snapshot}`，读取与删除无需来源授权。
 
-- [ ] 编写严格标识、陈旧/缺失版本、保护状态、PBS 拒绝、私有凭据与无源授权测试，观察失败。
-- [ ] 编写活动/等待 Run 与删除双向竞态、两次删除及不同组并行测试，观察失败。
-- [ ] 实现统一资源键、互斥及 worker 删除：固定目标重新查精确快照，再 `snapshot forget`；保护/缺失/不确定结果输出固定分类。
-- [ ] 添加写接口并执行网关同源、CSRF、身份与请求体负例；运行 executor/workflow/query/gateway 回归，通过后提交。
+- [x] 编写严格标识、陈旧/缺失版本、保护状态、PBS 拒绝、私有凭据与无源授权测试，观察失败。
+- [x] 编写活动/等待 Run 与删除双向竞态、两次删除及不同组并行测试，观察失败。
+- [x] 实现统一资源键、互斥及 worker 删除：固定目标重新查精确快照，再 `snapshot forget`；保护/缺失/不确定结果输出固定分类。
+- [x] 添加写接口并执行网关同源、CSRF、身份与请求体负例；运行 executor/workflow/query/gateway 回归，通过后提交。
 
 ## Task 4: 删除 UI 与恢复可用性
 

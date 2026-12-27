@@ -228,3 +228,15 @@ test('generated_restore_name_accepts_maximum_length_source_names_without_changin
   assert.equal((await w.list()).find(t=>t.id===source.id).name,name);
  }
 });
+
+test('real query worker lists protection and deletes a single snapshot after source revocation',linux,async t=>{
+ const f=await fixture(t),w=f.workflow,source=await task(f);await writeFile(join(f.root,'file'),'synthetic content');
+ assert.equal((await completed(w,await w.run(1000,source.id,{}))).state,'succeeded');
+ const row=JSON.parse(await readFile(join(f.store,'snapshot.json')));await writeFile(join(f.store,'snapshot.json'),JSON.stringify({...row,protected:true}));
+ f.revoke();const fresh=(await w.list())[0];let snapshots=await w.snapshots(1000,source.id,{expectedRevision:fresh.expectedRevision});
+ assert.equal(snapshots[0].protected,true);
+ await assert.rejects(w.deleteSnapshot(1000,source.id,{snapshot:snapshots[0].snapshot,expectedRevision:fresh.expectedRevision}),{code:'snapshot_protected'});
+ await writeFile(join(f.store,'snapshot.json'),JSON.stringify({...row,protected:false}));
+ assert.deepEqual(await w.deleteSnapshot(1000,source.id,{snapshot:snapshots[0].snapshot,expectedRevision:fresh.expectedRevision}),{deleted:true,snapshot:snapshots[0].snapshot});
+ assert.deepEqual(await w.snapshots(1000,source.id,{}),[]);assert.equal((await w.runs(source.id)).length,1);assert.equal((await w.list()).length,1);
+});

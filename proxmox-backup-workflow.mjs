@@ -7,6 +7,7 @@ import { createSchedulerProcess } from "./proxmox-backup-scheduler.mjs";
 import { createCronAdapter } from "./proxmox-backup-cron-adapter.mjs";
 import { parseSchedule } from "./proxmox-backup-schedule.mjs";
 import { fail, validateTask, connectionFields } from "./proxmox-backup-model.mjs";
+import {assertTaskSnapshot,snapshotGroupResource} from './proxmox-backup-snapshots.mjs';
 const keys = (body, allowed) => body && typeof body === "object" && !Array.isArray(body) && Object.keys(body).every((k) => allowed.includes(k));
 const requireKeys = (body, allowed, code = "invalid_task") => {
   if (!keys(body, allowed)) fail(code);
@@ -204,9 +205,27 @@ function createWorkflow({ stateDir, cliPath, shares, clock = Date.now, timeout =
       const task = await find(id);
       revision(task, body);
       if (task.type !== "backup") fail("invalid_task");
-      await authorize(task.executionUid ?? uid, task);
       const { target, secret } = await store.resolveTarget(task.targetId);
       return queries.execute({ query: "snapshots", backupId: task.config.backupId, connection: connection(target), credential: secret }, { signal, timeout });
+    },
+    async deleteSnapshot(uid,id,body,signal){
+      requireKeys(body,['snapshot','expectedRevision']);
+      if(typeof body.expectedRevision!=='string'||!/^[a-f0-9]{64}$/.test(body.expectedRevision))fail('task_changed',409);
+      await ready();
+      const resolved=await store.resolveTask(id,{canonical:true});
+      const task=resolved.task;
+      revision(task,body);
+      if(task.type!=='backup')fail('invalid_task');
+      assertTaskSnapshot(body.snapshot,task.config.backupId);
+      const resource=snapshotGroupResource(resolved.target,task.config.backupId);
+      return executor.withSnapshotMutation(resource,async()=>{
+        // Recheck after acquiring admission; edits before acceptance invalidate
+        // the confirmation. Afterwards this immutable target snapshot is used.
+        const current=await store.resolveTask(id,{canonical:true});
+        revision(current.task,body);
+        try{return await queries.execute({query:'deleteSnapshot',backupId:task.config.backupId,snapshot:body.snapshot,connection:connection(current.target),credential:current.secret},{signal,timeout:Math.min(timeout,30000)});}
+        catch(error){if(['cli_timeout','operation_interrupted'].includes(error.code))fail('snapshot_delete_uncertain',502);throw error;}
+      });
     },
     async restore(uid, id, body) {
       requireKeys(body, ["snapshot", "archive", "shareId", "destination", "expectedRevision"]);
