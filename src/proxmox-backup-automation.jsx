@@ -1,12 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {Time} from './proxmox-backup-ui.jsx';
 import {ScheduleForm} from './proxmox-backup-schedule-form.jsx';
 import {workflowMessage, workflowRequest, workflowState} from './proxmox-backup-workflow-api.mjs';
 
-function RunTime({value, timeZone = 'UTC'}) {
-  const date = typeof value === 'string' ? new Date(value) : new Date(NaN);
-  return Number.isFinite(date.getTime())
-    ? <time dateTime={date.toISOString()}>{date.toLocaleString('zh-CN', {timeZone})}（{timeZone}）</time> : '—';
-}
 
 function labelFor(labels, key, fallback) {
   return Object.hasOwn(labels, key) ? labels[key] : fallback;
@@ -21,8 +17,8 @@ export function RunHistory({runs = []}) {
       <p>{labelFor({backup:'备份',restore:'恢复'}, run.kind, '操作')} ·
         {labelFor({manual:'手动',schedule:'定时',system:'系统'}, run.trigger, '来源未知')} ·
         <strong>{run.state === 'skipped' ? '已跳过' : workflowState(run.state)}</strong></p>
-      <p>开始时间：<RunTime value={run.startedAt} />
-        {run.finishedAt && <> · 结束时间：<RunTime value={run.finishedAt} /></>}</p>
+      <p>开始时间：<Time value={run.startedAt} />
+        {run.finishedAt && <> · 结束时间：<Time value={run.finishedAt} /></>}</p>
       {run.detail && <p>{workflowMessage(run.detail)}</p>}
     </li>)}</ol> : <p>暂无运行记录。</p>}
   </div>;

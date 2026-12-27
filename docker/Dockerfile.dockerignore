@@ -138,6 +138,7 @@
 !proxmox-backup-history.test.mjs
 !proxmox-backup-lifecycle.mjs
 !proxmox-backup-lifecycle.test.mjs
+!proxmox-backup-local-ui.test.mjs
 !proxmox-backup-migration.mjs
 !proxmox-backup-migration.test.mjs
 !proxmox-backup-model.mjs

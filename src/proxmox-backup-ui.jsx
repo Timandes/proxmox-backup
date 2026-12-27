@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {workflowMessage,workflowState} from './proxmox-backup-workflow-api.mjs';
 import {serverUrl,scheduleLabel} from './proxmox-backup-ui-state.mjs';
 
-export function Time({value}){const date=new Date(value);return value&&Number.isFinite(date.getTime())?<time dateTime={date.toISOString()}>{date.toLocaleString('zh-CN',{timeZone:'UTC',hour12:false})}</time>:<>—</>;}
+export function Time({value}){const date=new Date(value);return value&&Number.isFinite(date.getTime())?<time dateTime={date.toISOString()}>{date.toLocaleString('zh-CN',{hour12:false})}</time>:<>—</>;}
 export function Badge({state}){return <span className={'pill '+({succeeded:'ok',failed:'bad',interrupted:'bad',running:'busy'}[state]??'')}>{state==='skipped'?'已跳过':workflowState(state)}</span>;}
 export function targetLabel(task,targets=[]){const c=targets.find(a=>a.id===task?.targetId);return c?`${c.host}:${c.port} · ${c.datastore} / ${c.namespace||'根命名空间'}`:'备份目标不可用';}
 export function sourceLabel(task,shares=[]){const c=task.config??{};return `${shares.find(s=>s.id===(task.type==='restore'?c.destinationShareId:c.shareId))?.label??'授权共享'} / ${(task.type==='restore'?c.destination:c.source)||'共享根目录'}`;}

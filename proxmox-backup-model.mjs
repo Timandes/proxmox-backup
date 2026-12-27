@@ -6,7 +6,7 @@ import {taskRevision,executionIdentity} from './proxmox-backup-task-revision.mjs
 export const fail=(code,status=400)=>{throw Object.assign(new Error(code),{code,status});};
 export const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value);
 export const only=(value,fields)=>value&&typeof value==='object'&&!Array.isArray(value)&&Reflect.ownKeys(value).every(k=>fields.includes(k));
-export const nameOf=value=>{if(typeof value!=='string'||!value.trim()||value.length>260||/[\x00-\x1f\x7f]/.test(value))fail('invalid_task');return value.trim();};
+export const nameOf=(value,max=260)=>{if(typeof value!=='string'||!value.trim()||value.length>max||/[\x00-\x1f\x7f]/.test(value))fail('invalid_task');return value.trim();};
 const unnamed=value=>value===undefined||typeof value==='string'&&!value.trim()&&!/[\x00-\x1f\x7f]/.test(value);
 export function relativePath(value,{empty=false}={}){
   if(typeof value!=='string'||value.length>1024||!empty&&!value||/^[\/]|[\\\x00-\x1f\x7f:]/.test(value)||value&&value.split('/').some(x=>!x||x==='.'||x==='..'))fail('invalid_path');
@@ -22,7 +22,7 @@ export function connectionOf(value){
 }
 export function validateTarget(body,{old}={}){
   if(!only(body,['name',...connectionFields,'secret','expectedRevision']))fail('invalid_connection');
-  const connection=connectionOf(body),name=nameOf(unnamed(body.name)?`${connection.host.includes(':')?'['+connection.host+']':connection.host}:${connection.port}`:body.name);
+  const connection=connectionOf(body),name=nameOf(unnamed(body.name)?`${connection.host.includes(':')?'['+connection.host+']':connection.host}:${connection.port}/${connection.namespace||'Root'}`:body.name,512);
   const identityChanged=old&&(old.connection.authMethod!==connection.authMethod||old.connection.tokenId!==connection.tokenId||old.connection.username!==connection.username);
   if((!old||identityChanged)&&typeof body.secret!=='string')fail('credential_missing',409);
   const secret=body.secret===undefined?old?.secret:body.secret;
@@ -77,7 +77,7 @@ export function validateStoredRun(value,{taskType,legacy=false}={}){
   const validated=validateRun(base,{taskType,legacy});
   if(value.configurationKey!=null&&(typeof value.configurationKey!=='string'||!/^[a-f0-9]{64}$/.test(value.configurationKey))||value.targetId!=null&&!uuid(value.targetId)||
      value.targetRevision!=null&&(!Number.isSafeInteger(value.targetRevision)||value.targetRevision<1)||
-     value.targetName!=null&&(typeof value.targetName!=='string'||value.targetName.length>260||/[\x00-\x1f\x7f]/.test(value.targetName))||
+     value.targetName!=null&&(typeof value.targetName!=='string'||value.targetName.length>512||/[\x00-\x1f\x7f]/.test(value.targetName))||
      value.targetSummary!=null&&(typeof value.targetSummary!=='string'||value.targetSummary.length>1024||/[\x00-\x1f\x7f]/.test(value.targetSummary)))fail('invalid_run');
   return {...validated,...Object.fromEntries(extra.filter(k=>legacy||value[k]!==undefined).map(k=>[k,value[k]??null]))};
 }

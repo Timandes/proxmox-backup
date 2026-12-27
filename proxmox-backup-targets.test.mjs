@@ -7,9 +7,9 @@ const targetBody = { name: "Saved repository", ...connection, secret };
 test("optional names use endpoint and authorized share label; public projections hide secret", linux, async (t) => {
   const f = await fixture(t), w = f.workflow, { name, ...body } = targetBody;
   let a = await w.createTarget(1e3, body);
-  assert.equal(a.name, "backup.example.com:8007");
+  assert.equal(a.name, "backup.example.com:8007/test");
   a = await w.updateTarget(1e3, a.id, { ...body, name: " ", host: "2001:db8::1", expectedRevision: a.revision });
-  assert.equal(a.name, "[2001:db8::1]:8007");
+  assert.equal(a.name, "[2001:db8::1]:8007/test");
   let task = await w.create(1e3, { type: "backup", config: { shareId: f.shareId, source: "" }, targetId: a.id });
   assert.equal(task.name, "备份Synthetic share");
   task = await w.update(1e3, task.id, { name: " ", config: { shareId: f.shareId, source: "" }, targetId: a.id, expectedRevision: task.expectedRevision });

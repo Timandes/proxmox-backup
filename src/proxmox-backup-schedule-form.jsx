@@ -18,6 +18,6 @@ export function ScheduleForm({task,disabled=false,onSave,onCancel,onDirty=()=>{}
  {simple.frequency==='monthly'&&<label>每月日期<select name="monthDay" value={simple.monthDay??'last'} onChange={e=>rule({monthDay:e.target.value==='last'?'last':Number(e.target.value)})}>{Array.from({length:31},(_,i)=><option key={i} value={i+1}>{i+1}日</option>)}<option value="last">月底</option></select><span className="hint">该月没有所选日期时跳过；月底按当月最后一天执行。</span></label>}</>:<label>Cron 表达式<input name="expression" required value={draft.expression??''} onChange={e=>change({expression:e.target.value})}/><span className="hint">原样提交后端校验，支持五段和六段表达式。</span></label>}
  <label>执行时区<input name="timeZone" required value={draft.timeZone} onChange={e=>change({timeZone:e.target.value})}/><span className="hint">新配置默认浏览器当前时区，可指定 IANA 时区。</span></label>
  <div className="note">夏令时不存在的时刻跳过，重复时刻执行一次。关闭计划取消未开始的定时执行，已开始的执行继续。重启不补跑、不重试。</div>
- {error&&<p role="alert">{workflowMessage(error)}</p>}{preview&&<div aria-label="未来执行时间">{preview.length?preview.map(value=><p key={value}><Time value={value}/></p>):'没有未来执行时间'}</div>}
+ {error&&<p role="alert">{workflowMessage(error)}</p>}{preview&&<div aria-label="未来执行时间"><p className="caption">以下按浏览器本地时区显示；计划按 {draft.timeZone} 执行。</p>{preview.length?preview.map(value=><p key={value}><Time value={value}/></p>):'没有未来执行时间'}</div>}
  <div className="panel-footer"><button type="button" onClick={onCancel}>取消</button><button type="button" disabled={previewing} onClick={showPreview}>预览未来执行时间</button><button className="primary">保存定时设置</button></div></fieldset></form>;
 }
