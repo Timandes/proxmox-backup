@@ -11,7 +11,32 @@
 - Apple Silicon 上仅使用 `--platform linux/amd64` 的用户态仿真可能不支持 `PR_SET_CHILD_SUBREAPER`；本机开发可使用完整的 x86 Linux 虚拟机运行 Docker。原代码不会为兼容仿真而关闭进程监管。
 - 镜像内置 tini init、Node.js 22、生产 npm 依赖、原前端、四个原生辅助程序和固定 PBS CLI 4.0.11-1。宿主无需安装这些运行依赖；直接 docker run 无需另加 --init。
 
-## 构建
+## GHCR 镜像与 CI
+
+公开仓库为 [Timandes/proxmox-backup](https://github.com/Timandes/proxmox-backup)，Docker 发布工作流为 `.github/workflows/docker.yml`。原项目的文件仍全部保持不变；这一新增 GitHub 工作流是 `docker/` 以外唯一的容器适配入口。上游 fnOS/FPK 工作流保留原文件，在本仓库设置中禁用。
+
+| 事件 | 发布镜像 |
+| --- | --- |
+| 推送 `main`，或在 `main` 手动运行 Docker 工作流 | `ghcr.io/timandes/proxmox-backup:latest` |
+| 推送 `v0.2.1` 等版本标签 | `ghcr.io/timandes/proxmox-backup:0.2.1` |
+| 推送 `v0.2.2-rc.1` 等预发布标签 | 对应预发布版本，不更新 `latest` |
+| 向 `main` 提交 PR | 构建与验收，不登录或推送 GHCR |
+
+版本标签不更新 `latest`；`latest` 始终代表最近成功验收的 `main` 构建。版本号独立于保留不变的原项目包版本，允许容器适配单独发布。使用受信任的不可变版本标签，不要移动已发布标签。
+
+工作流固定官方 Actions 提交、使用自动 `GITHUB_TOKEN` 与 `packages: write` 权限，无需配置个人 Token。先构建测试/生产镜像和隔离真实 PBS，再运行 `docker/check.sh --no-build`，全部通过后直接推送刚验收过的同一生产镜像。PR 不执行登录/发布。首次创建 GHCR package 后需要将 package 可见性设为 public，仓库公开不会自动改变 package 可见性。
+
+直接使用已发布镜像时，在下方准备目录后运行：
+
+```sh
+PB_IMAGE=ghcr.io/timandes/proxmox-backup:latest \
+PB_SOURCE_PATH=/srv/documents \
+docker compose -f docker/compose.yaml up -d --no-build --pull always
+```
+
+固定版本时将 `latest` 替换成对应版本号。`PB_IMAGE` 不设置时保留本地构建镜像 `proxmox-backup:local`。
+
+## 本地构建
 
 从项目根目录使用支持 Dockerfile 专属忽略文件的 BuildKit：
 
@@ -52,6 +77,7 @@ Compose 可用环境变量：
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
 | `PB_UID` / `PB_GID` | `1000` / `1000` | 容器数字运行身份 |
+| `PB_IMAGE` | `proxmox-backup:local` | 本地或 GHCR 镜像标签 |
 | `PB_DATA_PATH` | `/srv/proxmox-backup/data` | 应用配置、凭据、任务和记录 |
 | `PB_SOURCE_PATH` | `/srv/proxmox-backup/source` | 实际已存在的来源目录 |
 | `PB_RESTORE_PATH` | `/srv/proxmox-backup/restore` | 实际已存在的恢复目录 |
@@ -139,3 +165,5 @@ docker run --rm --platform linux/arm64 --init --shm-size=256m proxmox-backup:sou
 ## 许可证
 
 原创应用及本目录适配沿用项目的 Apache-2.0。独立 PBS CLI 保留其 AGPL-3.0-or-later 和依赖许可证，镜像保留 `/opt/pbs-client/usr/share/doc/proxmox-backup-client-static/` 的上游声明，固定来源记录于 [cli.lock.json](cli.lock.json)。对应上游源提交为 `47eda6ec591aafceaf836e1f477c09e48c5b71c7`，上游源码入口见锁定文件；公开分发镜像时须随版本提供对应源码、依赖及必要构建材料，原应用 Apache 许可不替代这些义务。
+
+当前固定 CLI 的源代码可从 [Proxmox 官方对应提交](https://git.proxmox.com/?p=proxmox-backup.git;a=tree;h=47eda6ec591aafceaf836e1f477c09e48c5b71c7) 或 [源码归档](https://git.proxmox.com/?p=proxmox-backup.git;a=snapshot;h=47eda6ec591aafceaf836e1f477c09e48c5b71c7;sf=tgz) 获取，其中保留 Cargo 依赖定义及上游 Debian 构建材料。应用及容器适配源码由当前公开 GitHub 仓库提供；镜像的 `org.opencontainers.image.revision` 标签标识具体提交，`docker/cli.lock.json` 标识二进制/源码对应关系。Node.js、Debian 和 CLI 的依赖声明及许可证仍随各自组件保留。

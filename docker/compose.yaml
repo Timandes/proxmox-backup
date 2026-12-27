@@ -1,6 +1,6 @@
 services:
   proxmox-backup:
-    image: proxmox-backup:local
+    image: "${PB_IMAGE:-proxmox-backup:local}"
     platform: linux/amd64
     build:
       context: ..

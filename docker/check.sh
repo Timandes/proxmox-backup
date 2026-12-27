@@ -19,7 +19,7 @@ node docker/check-init.mjs proxmox-backup:local
 node docker/check-bind.mjs proxmox-backup:local
 docker run --rm --platform linux/amd64 --init --entrypoint sh proxmox-backup:test \
   -c 'cc -Wall -Wextra -Werror docker/tests/kernel-probe.c -o /tmp/pb-kernel-probe && /tmp/pb-kernel-probe'
-docker run --rm --platform linux/amd64 --init proxmox-backup:test npm test -- --test-concurrency=1
+docker run --rm --platform linux/amd64 --init --shm-size=256m proxmox-backup:test npm test -- --test-concurrency=1
 docker run --rm --platform linux/amd64 --init proxmox-backup:test \
   node scripts/check-proxmox-backup-scheduling.mjs /app
 PB_ACCEPTANCE_PROJECT="pb-acceptance-$(date +%s)-$$"

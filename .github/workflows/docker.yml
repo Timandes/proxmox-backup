@@ -1,0 +1,119 @@
+name: Docker / GHCR
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: Verify and publish linux/amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Verify original source and build context
+        run: |
+          node docker/verify-upstream.mjs
+          node docker/context.mjs
+          git diff --exit-code -- docker/*.dockerignore
+      - name: Select lowercase image name
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          node --input-type=module <<'JS'
+          import {appendFileSync} from 'node:fs';
+          const {REF, REPOSITORY, GITHUB_OUTPUT} = process.env;
+          if (REF.startsWith('refs/tags/') && !/^refs\/tags\/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/.test(REF)) {
+            throw new Error('Image releases require a vX.Y.Z or vX.Y.Z-prerelease tag');
+          }
+          appendFileSync(GITHUB_OUTPUT, `name=ghcr.io/${REPOSITORY.toLowerCase()}\n`);
+          JS
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        id: meta
+        with:
+          images: ${{ steps.image.outputs.name }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.title=Proxmox Backup Docker
+            org.opencontainers.image.description=Container port of fnos-proxmox-backup; deployment instructions in docker/README.md
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build test image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: test
+          platforms: linux/amd64
+          load: true
+          tags: proxmox-backup:test
+          cache-from: type=gha,scope=pb-app
+          cache-to: type=gha,mode=max,scope=pb-app
+      - name: Build production image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: proxmox-backup:local
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=pb-app
+          cache-to: type=gha,mode=max,scope=pb-app
+      - name: Build isolated real PBS
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/test-pbs.Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: proxmox-backup:acceptance-pbs
+          cache-from: type=gha,scope=pb-pbs
+          cache-to: type=gha,mode=max,scope=pb-pbs
+      - name: Regressions and real PBS backup, restore, scheduling, restart
+        run: bash docker/check.sh --no-build
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested production image
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          test -n "$IMAGE_TAGS"
+          while IFS= read -r tag; do
+            test -n "$tag" || continue
+            docker tag proxmox-backup:local "$tag"
+            docker push "$tag"
+            printf '`%s`\n\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$IMAGE_TAGS"
