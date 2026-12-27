@@ -2,7 +2,8 @@
 # Only for disposable, isolated local acceptance. Never use these test credentials on real PBS.
 set -eu
 mkdir -p /run/proxmox-backup /run/proxmox-backup/lock /backup
-chown backup:backup /run/proxmox-backup /run/proxmox-backup/lock /backup /etc/proxmox-backup
+chown backup:backup /run/proxmox-backup /run/proxmox-backup/lock /backup
+install -d -o backup -g backup -m 0700 /etc/proxmox-backup
 # The fixture starts daemons directly, without the installed system services.
 # Create their state/log parents before the unprivileged proxy starts.
 install -d -o backup -g backup -m 0755 /var/lib/proxmox-backup \
