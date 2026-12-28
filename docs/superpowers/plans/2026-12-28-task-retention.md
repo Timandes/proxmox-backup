@@ -56,11 +56,11 @@
 
 **Interfaces:** backup使用原Run监督器标识，prune使用新UUID监督器标识并带 `parentRunId`；worker内部 `taskType:'prune'` 只调用Task2原生函数。executor拥有事务检查点和阶段转换，`resources`与远端组排他占用直到所有阶段已证退出。
 
-- [ ] 写backup失败/成功后prune、keep-all不调用、明确拒绝/网络不确定、意图保存失败和总预算测试，观察失败。
-- [ ] 写checkpoint前后及意图前后崩溃恢复、服务stop、missing result/failed exit proof测试，观察失败。
-- [ ] 写同组跨任务restore/delete双向排他、排队锁、重复目标/IP、不同组并行及同任务skip/replace测试，观察失败。
-- [ ] 实现两阶段；backup成功写盘后再登记prune意图，复用总deadline和300秒上限；等待/执行策略冻结，禁止追读当前策略。
-- [ ] 运行完整executor/run-store/supervisor/operations套件通过后提交。
+- [x] 写backup失败/成功后prune、keep-all不调用、明确拒绝/网络不确定、意图保存失败和总预算测试，观察失败。
+- [x] 写checkpoint前后及意图前后崩溃恢复、服务stop、missing result/failed exit proof测试，观察失败。
+- [x] 写同组跨任务restore/delete双向排他、排队锁、重复目标/IP、不同组并行及同任务skip/replace测试，观察失败。
+- [x] 实现两阶段；backup成功写盘后再登记prune意图，复用总deadline和300秒上限；等待/执行策略冻结，禁止追读当前策略。
+- [x] 运行完整executor/run-store/supervisor/operations套件通过后提交。
 
 ## Task 4: 顺畅创建、策略表单与警告
 

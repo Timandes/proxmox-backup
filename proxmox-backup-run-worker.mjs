@@ -1,5 +1,7 @@
 import {readFileSync,writeSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
+import {pruneBackupGroup} from './proxmox-backup-prune.mjs';
+import {safeDetail} from './proxmox-backup-errors.mjs';
 import {executeOperation} from './proxmox-backup-operations.mjs';
 import {readCliVersion,startBudgetTimer} from './proxmox-backup-cli.mjs';
 import {createShareProvider} from './proxmox-backup-shares.mjs';
@@ -23,6 +25,10 @@ try {
       });
       if(controller.signal.aborted||!(remainingMs()>0))outcome={state:'failed',detail:'cli_timeout'};
       else if(version.state!=='ready')outcome={state:'failed',detail:'cli_unavailable'};
+    }
+    if(!outcome&&plan.taskType==='prune'){
+      try{outcome={state:'succeeded',result:await pruneBackupGroup(plan,{signal:controller.signal,remainingMs})};}
+      catch(error){outcome={state:'failed',detail:safeDetail(error.code)};}
     }
     outcome??=await executeOperation(plan,{shares,signal:controller.signal,remainingMs});
     send({type:'result',outcome});

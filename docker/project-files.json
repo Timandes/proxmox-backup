@@ -109,6 +109,8 @@
     "proxmox-backup-query-worker.mjs",
     "proxmox-backup-query.mjs",
     "proxmox-backup-query.test.mjs",
+    "proxmox-backup-retention-executor.test.mjs",
+    "proxmox-backup-retention-native.test.mjs",
     "proxmox-backup-retention-policy.mjs",
     "proxmox-backup-retention-policy.test.mjs",
     "proxmox-backup-retention-store.test.mjs",

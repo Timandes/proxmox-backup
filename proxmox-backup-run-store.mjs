@@ -69,7 +69,7 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
      task=bind(task,request.triggeredByUid);
     }
     const seq=db().prepare("UPDATE metadata SET value=value+1 WHERE key='run_sequence' RETURNING value").get().value;
-    const run={id:randomUUID(),taskId:task.id,kind:task.type,targetId:target.id,targetRevision:target.revision,targetName:target.name,targetSummary:targetSummary(target),trigger:request.trigger,state:expired?'expired':failure?'failed':'queued',requestSeq:seq,triggerKey,triggeredByUid:request.triggeredByUid,executionUid:task.executionUid,
+    const run={id:randomUUID(),taskId:task.id,kind:task.type,targetId:target.id,targetRevision:target.revision,targetName:target.name,targetSummary:targetSummary(target),trigger:request.trigger,state:expired?'expired':failure?(scheduled&&failure==='operation_busy'?'skipped':'failed'):'queued',requestSeq:seq,triggerKey,triggeredByUid:request.triggeredByUid,executionUid:task.executionUid,
      requestedAt,scheduledAt:scheduled?o.scheduledAt:null,triggeredAt:scheduled?o.triggeredAt:null,nextScheduledAt:scheduled?o.nextScheduledAt:null,deadlineAt:options.deadlineAt,startedAt:null,finishedAt:expired||failure?options.now:null,...(failure&&!expired?{detail:failure}:{}),configurationKey:executionKey(task,target),previousRunId:null,recordOrigin:'native',...(task.type==='backup'?{retention:{policy:normalizeRetention(task.retention),state:'pending'}}:{})};
     const stopRunIds=[];
     if(run.state==='queued'){
