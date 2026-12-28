@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {parseConnection} from './proxmox-backup-connection.mjs';
 import {validateRun,validSnapshot} from './proxmox-backup-history.mjs';
 import {taskRevision,executionIdentity} from './proxmox-backup-task-revision.mjs';
+import {normalizeRetention} from './proxmox-backup-retention-policy.mjs';
 
 export const fail=(code,status=400)=>{throw Object.assign(new Error(code),{code,status});};
 export const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value);
@@ -53,7 +54,7 @@ export function validateTask(body,{allowUnnamed=false,old}={}){
     if(!only(body,['name','shareId','source','targetId','expectedRevision'])||!shareId(body.shareId)||!uuid(body.targetId))fail('invalid_task');
     return {name:allowUnnamed&&unnamed(body.name)?'':nameOf(body.name),shareId:body.shareId,source:relativePath(body.source,{empty:true}),targetId:body.targetId};
   }
-  if(!only(body,['name','type','targetId','config','execution','expectedRevision'])||!uuid(body.targetId))fail('invalid_task');
+  if(!only(body,['name','type','targetId','config','execution','retention','expectedRevision'])||!uuid(body.targetId))fail('invalid_task');
   const type=body.type===undefined?old?.type:body.type,c=body.config;
   if(!['backup','restore'].includes(type)||old?.type&&old.type!==type)fail('invalid_task');
   let config;
@@ -64,7 +65,8 @@ export function validateTask(body,{allowUnnamed=false,old}={}){
     if(!only(c,['snapshot','archive','destinationShareId','destination','sourceTaskId'])||!validSnapshot(c.snapshot)||c.archive!=='data.pxar'||!shareId(c.destinationShareId)||c.sourceTaskId!==undefined&&!uuid(c.sourceTaskId))fail('invalid_task');
     config={snapshot:c.snapshot,archive:c.archive,destinationShareId:c.destinationShareId,destination:relativePath(c.destination),...(c.sourceTaskId===undefined?{}:{sourceTaskId:c.sourceTaskId})};
   }
-  return {name:allowUnnamed&&unnamed(body.name)?'':nameOf(body.name),type,targetId:body.targetId,config,execution:validateExecution(body.execution===undefined?old?.execution:body.execution)};
+  if(type==='restore'&&Object.hasOwn(body,'retention'))fail('invalid_retention');
+  return {name:allowUnnamed&&unnamed(body.name)?'':nameOf(body.name),type,targetId:body.targetId,config,execution:validateExecution(body.execution===undefined?old?.execution:body.execution),...(type==='backup'?{retention:normalizeRetention(body.retention===undefined?old?.retention:body.retention)}:{})};
 }
 export const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const executionKey=(task,target)=>digest(task.type?[...executionIdentity(task),target.executionRevision]:[task.id,task.shareId,task.source,task.targetId,task.executionRevision,target.executionRevision]);

@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {taskRunSchema,writeRun} from './proxmox-backup-schema.mjs';
 import {fail,validateStoredRun,validateTask} from './proxmox-backup-model.mjs';
 import {parseSchedule} from './proxmox-backup-schedule.mjs';
+import {normalizeRetention,terminalRetention} from './proxmox-backup-retention-policy.mjs';
 
 const validUid=v=>Number.isSafeInteger(v)&&v>=0&&v<=0xfffffffe;
 export function normalizeLegacyTask(t){
@@ -17,9 +18,12 @@ export function normalizeLegacyTask(t){
  const schedule=calendar.enabled?parseSchedule({enabled:true,mode:'simple',timeZone:s.timeZone,simple:{frequency:'daily',time:s.time}}):null;
  return {id:t.id,name:t.name,type:'backup',targetId:t.targetId,config:{shareId:t.shareId,source:t.source,backupId:t.backupId,archive:t.archive},schedule,execution:{timeoutSeconds:1800,overlapPolicy:'skip'},executionUid:s.ownerUid??null,revision:t.revision??1,executionRevision:t.executionRevision??1,scheduleRevision:1,scheduleCheckpoint:null};
 }
-export function insertTask(db,t){db.prepare('INSERT INTO tasks(id,name,type,target_id,execution_uid,config,schedule,execution,revision,execution_revision,schedule_revision,schedule_checkpoint) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(t.id,t.name,t.type,t.targetId,t.executionUid??null,JSON.stringify(t.config),t.schedule?JSON.stringify(t.schedule):null,JSON.stringify(t.execution),t.revision,t.executionRevision,t.scheduleRevision, t.scheduleCheckpoint?JSON.stringify(t.scheduleCheckpoint):null);}
+export function insertTask(db,t){db.prepare('INSERT INTO tasks(id,name,type,target_id,execution_uid,config,schedule,execution,revision,execution_revision,schedule_revision,schedule_checkpoint,retention) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(t.id,t.name,t.type,t.targetId,t.executionUid??null,JSON.stringify(t.config),t.schedule?JSON.stringify(t.schedule):null,JSON.stringify(t.execution),t.revision,t.executionRevision,t.scheduleRevision,t.scheduleCheckpoint?JSON.stringify(t.scheduleCheckpoint):null,t.type==='backup'?JSON.stringify(normalizeRetention(t.retention)):null);}
 export function recoverRun(r,clock){
- if(['running','stopping','queued'].includes(r.state))return {...r,state:r.state==='queued'?'cancelled':'interrupted',detail:'operation_interrupted',finishedAt:new Date(Math.max(clock(),Date.parse(r.startedAt??r.requestedAt??0))).toISOString()};
+ if(['running','stopping','queued'].includes(r.state)){
+  const finishedAt=new Date(Math.max(clock(),...['startedAt','requestedAt'].map(k=>Date.parse(r[k]??0)),Date.parse(r.backup?.finishedAt??0),Date.parse(r.retention?.startedAt??0),Date.parse(r.retention?.finishedAt??0))).toISOString();
+  return {...r,state:r.backup?'succeeded':r.state==='queued'?'cancelled':'interrupted',detail:r.backup?undefined:'operation_interrupted',finishedAt,...(r.retention?{retention:terminalRetention(r,finishedAt,{interrupted:true})}:{})};
+ }
  return r;
 }
 export function checkIntegrity(db){if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)fail('storage_unavailable',503);}
@@ -38,7 +42,7 @@ function checkV1(db){
 /** Caller owns the sole writer and awaits this before starting workers. */
 export async function upgradeStore({database,stateDir,clock=Date.now,failpoint=()=>{}}){
  await checkPrivate(stateDir);const version=database.prepare('PRAGMA user_version').get().user_version;
- if(version===2){checkIntegrity(database);return {fromVersion:2,toVersion:2,backupPath:null};}
+ if(version===2||version===3){checkIntegrity(database);return {fromVersion:version,toVersion:version,backupPath:null};}
  if(version!==1)fail('storage_unavailable',503);checkV1(database);checkIntegrity(database);
  const backupName='.workflow-v1-'+randomUUID()+'.sqlite',backupPath=join(stateDir,backupName);
  const durableBackupPath=join(await fs.realpath(stateDir),backupName);

@@ -2,11 +2,12 @@ import fs from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {isAbsolute,join,normalize} from 'node:path';
+import {validateRunRetention} from './proxmox-backup-retention-policy.mjs';
 import {RUN_DETAILS} from './proxmox-backup-errors.mjs';
 
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const v2Fields=['requestSeq','triggerKey','triggeredByUid','executionUid','requestedAt','scheduledAt','triggeredAt','nextScheduledAt','deadlineAt','previousRunId','recordOrigin'];
-const keys=new Set(['taskId','id','kind','trigger','state','startedAt','finishedAt','detail','snapshot','archive','destination','shareId',...v2Fields]);
+const keys=new Set(['taskId','id','kind','trigger','state','startedAt','finishedAt','detail','snapshot','archive','destination','shareId','backup','retention',...v2Fields]);
 const states=new Set(['queued','running','stopping','succeeded','failed','interrupted','skipped','cancelled','timed_out','expired']);
 const active=new Set(['queued','running','stopping']);
 const fail=(code='storage_unavailable',status=503)=>{throw Object.assign(new Error(code),{code,status});};
@@ -61,6 +62,7 @@ export function validateRun(run,{taskType,legacy}={}){
     if(legacy!==true&&(!Number.isSafeInteger(run.requestSeq)||!timestamp(run.requestedAt)||!timestamp(run.deadlineAt)||
         run.trigger==='schedule'&&(!textKey(run.triggerKey)||!timestamp(run.scheduledAt)||!timestamp(run.triggeredAt)||!timestamp(run.nextScheduledAt)||Date.parse(run.nextScheduledAt)<=Date.parse(run.scheduledAt))))fail('invalid_run',400);
   }
+  validateRunRetention(run);
   const result=Object.fromEntries(Object.entries(run).filter(([,value])=>value!==undefined));
   if(legacy===true){
     for(const key of v2Fields)result[key]=key==='recordOrigin'?'legacy':result[key]??null;

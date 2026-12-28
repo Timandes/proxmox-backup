@@ -34,10 +34,10 @@
 
 **Interfaces:** `normalizeRetention(value)`严格返回keep-all或六类rules；`validateRunRetention(run)`校验可选backup检查点和retention元数据。Store增加 `saveRetention(id,policy,expectedRevision)`、`checkpointBackup(runId,{snapshot,archive,finishedAt})`、`startRetention(runId,startedAt)`；checkpoint与intention仅对活动backup Run允许，事务/CAS及白名单维护不可逆事实。
 
-- [ ] 写默认/组合/非法输入、restore拒绝、旧式编辑保留、CAS与executionKey稳定测试并观察失败。
-- [ ] 新建DB用schema3；v2升级前持久私有备份，事务加retention列并赋默认，v1经既有迁移进入v2后升级，坏版本/坏JSON拒绝。
-- [ ] 写checkpoint/start/结算/重启恢复测试并观察失败；成功检查点不可改写，意图后未知不得改成未执行。
-- [ ] 实现政策模型、schema3与Run元数据，覆盖v1/v2升级与最小Node22兼容；运行store/model/history相关套件为绿色，提交。
+- [x] 写默认/组合/非法输入、restore拒绝、旧式编辑保留、CAS与executionKey稳定测试并观察失败。
+- [x] 新建DB用schema3；v2升级前持久私有备份，事务加retention列并赋默认，v1经既有迁移进入v2后升级，坏版本/坏JSON拒绝。
+- [x] 写checkpoint/start/结算/重启恢复测试并观察失败；成功检查点不可改写，意图后未知不得改成未执行。
+- [x] 实现政策模型、schema3与Run元数据，覆盖v1/v2升级与最小Node22兼容；运行store/model/history相关套件为绿色，提交。
 
 ## Task 2: PBS原生Prune和只读预览
 

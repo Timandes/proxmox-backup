@@ -27,6 +27,7 @@ export const taskRunSchema = `CREATE TABLE tasks (
             json_valid(schedule_checkpoint) AND json_type(schedule_checkpoint) = 'object'
         )
     ),
+    retention TEXT CHECK (retention IS NULL OR (json_valid(retention) AND json_type(retention) = 'object')),
     CHECK (type = 'backup' OR schedule IS NULL)
 );
 
