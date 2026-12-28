@@ -273,6 +273,8 @@ docker run --rm --platform linux/arm64 --init --shm-size=256m \
 
 该补充镜像使用原合成 CLI 夹具，不是 ARM 生产制品；256 MiB 共享内存供原 65 MiB 跨文件系统用例使用。生产 amd64 制品仍须在完整 x86 Linux 内核上完成真实 PBS 闭环。
 
+本轮任务保留功能的测试、真实 PBS 对照、协议修正及已知小项见[保留策略验收记录](docs/task-retention-acceptance.md)。
+
 ### GHCR 发布与版本规则
 
 工作流：[Docker / GHCR](https://github.com/Timandes/proxmox-backup/actions/workflows/docker.yml)。
