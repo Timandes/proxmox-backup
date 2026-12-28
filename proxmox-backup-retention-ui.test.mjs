@@ -44,3 +44,9 @@ test('task workspace exposes source-independent preview and save with original C
  return {ok:true,headers:{get:()=>null},json:async()=>value};});
  const dom=await mount(BackupApp,{secure:true});try{assert.match(dom.container.querySelector('[aria-label="备份任务列表"]').textContent,/清理失败/);await dom.click(button(dom,'保留策略'));await dom.click(dom.container.querySelector('[value="rules"]'));await dom.change(dom.container.querySelector('[name="keepLast"]'),'3');await dom.click(button(dom,'预览清理'));assert.equal(saved,undefined);await dom.submit(dom.container.querySelector('[aria-label="保留策略"]'));assert.deepEqual(saved,{retention:{mode:'rules',keepLast:3},expectedRevision:task.expectedRevision});assert.equal(calls.filter(c=>c.path.endsWith('/retention/preview')).length,1);assert.match(dom.container.textContent,/设置已保存/);}finally{await dom.close();}
 });
+test('already displayed preview disappears on new task revision while draft and original CAS remain',async()=>{
+ let saved;const props={task,onSave:(v,version)=>saved={v,version},onPreview:async()=>({rows:[],summary:{kept:0,removed:0,protected:0}})};const dom=await mount(subject.RetentionForm,props);
+ try{await dom.click(dom.container.querySelector('[value="rules"]'));await dom.change(dom.container.querySelector('[name="keepLast"]'),'3');await dom.click(button(dom,'预览清理'));assert(dom.container.querySelector('[aria-label="清理预览"]'));
+ await dom.rerender({...props,task:{...task,expectedRevision:'b'.repeat(64)}});assert.equal(!!dom.container.querySelector('[aria-label="清理预览"]'),false);assert.equal(dom.container.querySelector('[name="keepLast"]').value,'3');assert.match(dom.container.textContent,/任务配置已变化/);await dom.submit(dom.container.querySelector('form'));assert.equal(saved.version,task.expectedRevision);
+ }finally{await dom.close();}
+});

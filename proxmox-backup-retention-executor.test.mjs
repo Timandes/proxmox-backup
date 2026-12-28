@@ -71,3 +71,17 @@ test('backup success cannot become durable after total deadline and must not lau
  f.store.checkpointBackup=async(...args)=>{if(!delayed){delayed=true;await f.advance(5000);}return checkpoint(...args);};
  f.handles[0].finish(success(f.task));await until(async()=>!['running','stopping'].includes((await f.store.getRun(f.task.id,f.run.id)).state));const run=await f.store.getRun(f.task.id,f.run.id);assert.equal(run.state,'timed_out');assert.equal(run.backup,undefined);assert.equal(f.handles.length,1);
 });
+test('replace accepted before old success acknowledgement retains cancellation after proven exit',async t=>{
+ const f=await started(t,{policy:'replace'});const admit=f.store.admitRun;let intercepted=false;
+ f.store.admitRun=async(...args)=>{const accepted=await admit(...args);if(!intercepted){intercepted=true;f.handles[0].finish(success(f.task));await flush();}return accepted;};
+ const next=await f.executor.submit(f.request(f.task));await flush();assert.equal((await f.store.getRun(f.task.id,f.run.id)).state,'cancelled');await until(()=>f.handles.length===2);assert.equal((await f.store.getRun(f.task.id,next.id)).state,'running');
+ const other=await f.store.createTask({name:'Other',type:'backup',targetId:f.target.id,config:{shareId:'other',source:''}},{creatorUid:0});await f.executor.submit(f.request(other));await until(()=>f.handles.length===3);
+});
+test('successful worker reply after deadline is timed out even before timer callback runs',async t=>{
+ const f=await started(t,{timeout:5});f.clock.now=()=>Date.parse(f.run.deadlineAt);f.handles[0].finish(success(f.task));await until(async()=>!['running','stopping'].includes((await f.store.getRun(f.task.id,f.run.id)).state));const run=await f.store.getRun(f.task.id,f.run.id);assert.equal(run.state,'timed_out');assert.equal(run.backup,undefined);assert.equal(f.handles.length,1);
+});
+test('scheduled retention conflict with manual snapshot deletion persists skipped occurrence exactly once',async t=>{
+ const f=await fixture(t,createExecutor),task=await f.task({scheduled:true,retention:rules});const resource=JSON.stringify(['pbs.example.test',8007,'main','','host',task.config.backupId]);let release,entered;
+ const gate=new Promise(r=>release=r),ready=new Promise(r=>entered=r);const deletion=f.executor.withSnapshotMutation(resource,async()=>{entered();await gate;});await ready;
+ try{const request=f.request(task,'schedule');const run=await f.executor.submit(request);assert.equal(run.state,'skipped');assert.equal(run.detail,'operation_busy');const duplicate=await f.executor.submit(request);assert.equal(duplicate.id,run.id);assert.equal((await f.store.listRuns(task.id)).length,1);assert.equal(f.handles.length,0);const saved=(await f.store.listTasks({canonical:true})).find(t=>t.id===task.id);assert.equal(saved.scheduleCheckpoint.runId,run.id);}finally{release();await deletion;}
+});

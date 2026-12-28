@@ -14,7 +14,7 @@
 
 - 创建仅“来源 → PBS目标 → 确认”；名称/路径默认、更多来源项折叠，保留规则创建后配置。
 - 新旧任务默认keep-all，rules至少一项整数1..2147483647；restore拒绝retention。
-- 精确host/gui-UUID组、冻结repository/namespace、max-depth0、原生prune；不实现淘汰算法或自动GC。
+- 精确host/gui-UUID组、冻结repository/namespace、组级接口固有不递归（不传服务端拒绝的max-depth）、原生prune；不实现淘汰算法或自动GC。
 - backup成功检查点后才可登记并启动prune；旧结果、备份成功与清理失败分别保留。
 - 原Run deadline，prune至多300秒；不确定结果不重试，无法证明进程退出不释放占用。
 - 策略更新参与CAS但不改变源executionKey；已受理Run冻结策略，旧客户端省略策略保留原值。

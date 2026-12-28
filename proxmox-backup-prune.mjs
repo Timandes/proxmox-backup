@@ -23,7 +23,9 @@ async function execute(plan,options,dryRun){
  if(policy.mode==='keep-all')return {skipped:true,reason:'keep_all'};
  if(!/^gui-[a-f0-9-]{36}$/.test(plan.backupId??''))fail('invalid_task');
  const c=parseConnection({...plan.connection,secret:plan.credential});if(!c)fail('credential_missing',409);
- const args=['prune','host/'+plan.backupId,'--repository',c.repository,...(c.namespace?['--ns',c.namespace]:[]),'--max-depth','0',...retentionArguments(policy),...(dryRun?['--dry-run','true']:[]),'--output-format','json'];
+ // CLI 4.0.11 forwards max-depth to the single-group endpoint, where it
+ // is rejected. This endpoint is intrinsically non-recursive.
+ const args=['prune','host/'+plan.backupId,'--repository',c.repository,...(c.namespace?['--ns',c.namespace]:[]),...retentionArguments(policy),...(dryRun?['--dry-run','true']:[]),'--output-format','json'];
  let acknowledged=false;
  try{
   const rows=await runCli(plan.runtime.cliPath,args,c,{...options,credential:c.secret,json:true,tempDir:plan.runtime.workRoot});

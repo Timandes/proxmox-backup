@@ -9,7 +9,7 @@ async function fixture(t,rows=[row,{...row,'backup-time':1767225601,keep:false,p
  await writeFile(dir+'/rows',JSON.stringify(rows));
  const cliPath=dir+'/cli';await writeFile(cliPath,`#!${process.execPath}
 import fs from 'node:fs';import assert from 'node:assert/strict';
-const d=${JSON.stringify(dir)},a=process.argv.slice(2);assert.equal(fs.readFileSync(3,'utf8').trim(),'synthetic-private');assert.equal(process.env.PBS_PASSWORD,undefined);
+const d=${JSON.stringify(dir)},a=process.argv.slice(2);if(a.includes('--max-depth')){console.error("parameter verification failed - max-depth: schema does not allow additional properties");process.exit(255);}assert.equal(fs.readFileSync(3,'utf8').trim(),'synthetic-private');assert.equal(process.env.PBS_PASSWORD,undefined);
 if(a[0]==='prune')fs.writeFileSync(d+'/args',JSON.stringify(a));if(a[0]==='prune'&&!a.includes('--dry-run'))fs.writeFileSync(d+'/submitted','yes');
 if(a[0]==='snapshot'&&fs.existsSync(d+'/after-error')){console.error('permission check failed');process.exit(1);}
 if(fs.existsSync(d+'/error')){console.error(fs.readFileSync(d+'/error','utf8'));process.exit(1);}
@@ -18,10 +18,10 @@ if(a[0]==='prune'&&!a.includes('--dry-run')&&!fs.existsSync(d+'/partial')){try{c
 `,{mode:0o700});
  return {dir,plan:{backupId,policy:{mode:'rules',keepLast:2},connection:{host:'backup.example.test',port:8007,datastore:'main',namespace:'lab/source',authMethod:'password',username:'tester@pbs'},credential:'synthetic-private',runtime:{cliPath,workRoot:dir}},options:{remainingMs:()=>5000}};
 }
-test('native prune freezes exact group, all rules, namespace, depth and private credential',async t=>{
+test('native prune freezes exact group, all rules, namespace, non-recursive group endpoint and private credential',async t=>{
  assert.equal(typeof subject.pruneBackupGroup,'function');const f=await fixture(t);f.plan.policy={mode:'rules',keepLast:2,keepHourly:3,keepDaily:4,keepWeekly:5,keepMonthly:6,keepYearly:7};
  assert.deepEqual(await subject.pruneBackupGroup(f.plan,f.options),{summary:{kept:1,removed:1,protected:1}});
- assert.deepEqual(JSON.parse(await readFile(f.dir+'/args')),['prune','host/'+backupId,'--repository','tester@pbs@backup.example.test:8007:main','--ns','lab/source','--max-depth','0','--keep-last','2','--keep-hourly','3','--keep-daily','4','--keep-weekly','5','--keep-monthly','6','--keep-yearly','7','--output-format','json']);
+ assert.deepEqual(JSON.parse(await readFile(f.dir+'/args')),['prune','host/'+backupId,'--repository','tester@pbs@backup.example.test:8007:main','--ns','lab/source','--keep-last','2','--keep-hourly','3','--keep-daily','4','--keep-weekly','5','--keep-monthly','6','--keep-yearly','7','--output-format','json']);
 });
 test('preview is native dry-run, root omits namespace, keep-all never invokes CLI',async t=>{
  assert.equal(typeof subject.previewRetention,'function');const f=await fixture(t);f.plan.connection.namespace='';const r=await subject.previewRetention(f.plan,f.options);

@@ -34,8 +34,10 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   e.timer=later(()=>arm(e),Math.min(left,2147483647));
  }
  function requestStop(e,state,detail){
-  if(e.provenExit)return;
   e.decision??={state,detail};
+  // A completed OS group still owes the serialized business decision. A
+  // previously accepted replace/stop must not be lost behind its exit proof.
+  if(e.provenExit)return;
   e.controller.abort();
   if(e.phase==='queued'||e.phase==='claiming')return;
   void store.settleRun(e.run.id,{expectedStates:['running'],patch:{state:'stopping'}}).catch(error=>{if(error.code!=='run_state_changed')backgroundError??='storage_unavailable';});
@@ -58,6 +60,8 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
  }
  async function completed(e,outcome){
   if(!entries.has(e.run.id))return;
+  // Timers can be delayed by the event loop or admission transactions.
+  if(['backup','prune'].includes(e.plan.taskType)&&!(remaining(e)>0))e.decision??={state:'timed_out',detail:'cli_timeout'};
   if(e.plan.taskType==='backup'&&!e.observedBackup&&outcome.state==='succeeded'&&outcome.result?.snapshot&&!e.decision&&remaining(e)>0)e.observedBackup={snapshot:outcome.result.snapshot,archive:outcome.result.archive,finishedAt:iso()};
   if(e.plan.taskType==='backup'&&e.observedBackup){
    // The worker verified the snapshot/archive and the supervisor proved exit.
@@ -168,10 +172,14 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    return serial(async()=>{
    if(closed)fail('workflow_unavailable',503);
    if(backgroundError)fail('storage_unavailable',503);
-   if(mutations.has(remoteResource))fail('operation_busy',409);
+   if(mutations.has(remoteResource)&&request.trigger==='manual')fail('operation_busy',409);
    // Evaluated synchronously in the admission transaction against the actual
    // policy being frozen, so policy-only edits cannot race group exclusion.
-   const groupBusy=accepted=>[...entries.values()].some(e=>e.run.taskId!==task.id&&e.remoteResource===remoteResource&&((accepted.type==='backup'&&accepted.retention?.mode==='rules')||e.exclusive));
+   const groupBusy=accepted=>{
+    const retention=accepted.type==='backup'&&accepted.retention?.mode==='rules';
+    if(mutations.has(remoteResource)){if(!retention)fail('operation_busy',409);return true;}
+    return [...entries.values()].some(e=>e.run.taskId!==task.id&&e.remoteResource===remoteResource&&((accepted.type==='backup'&&accepted.retention?.mode==='rules')||e.exclusive));
+   };
    const admission=await store.admitRun(request,{groupBusy,now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
    const run=admission.run;
    if(admission.duplicate||run.state!=='queued')return run;

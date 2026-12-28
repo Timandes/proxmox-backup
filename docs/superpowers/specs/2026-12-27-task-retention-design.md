@@ -21,7 +21,7 @@
 - `proxmox-backup-executor.mjs` 已有 Run 串行准入、冻结执行计划、总 deadline、同任务冲突策略和手动快照删除占用。只有监督器证明进程树退出，才释放占用。
 - 现有 worker 协议只返回 ready/result，Run 只有一个最终状态。直接把 prune 接在现有备份 worker 末尾，会丢失“备份已成功但清理失败”的事实，需要显式分阶段。
 - 模型、前后端 CAS 摘要、数据库和历史校验均为字段白名单，不能只加表单或只改 CLI 参数。
-- 镜像固定 CLI **4.0.11**。已实际检查其 `help prune`：支持六类 `--keep-*`、`--dry-run`、`--repository`、`--ns`、`--max-depth` 及 JSON 输出。`backup` 本身没有保留参数。
+- 镜像固定 CLI **4.0.11**。已实际检查其 `help prune`：帮助列出六类 `--keep-*`、`--dry-run`、`--repository`、`--ns`、`--max-depth` 及 JSON 输出；真实验收补充：指定 group 的单组 API 不接受 `max-depth`，该接口本身不递归，因此单组调用必须省略此参数。`backup` 本身没有保留参数。
 - PVE 的 PBS 插件将保留配置转换成客户端 `prune` 调用。因此本项目可复用相同底层能力，无须 PVE 独有组件或 fnOS。
 
 ## 3. 保留策略模型
@@ -130,14 +130,13 @@
 proxmox-backup-client prune host/gui-<task UUID>
   --repository <本次备份的 repository>
   [--ns <本次备份的 namespace>]
-  --max-depth 0
   --keep-last 7
   --output-format json
 ```
 
 实际参数不经过 shell。根命名空间省略 `--ns`，不能把 UI 的 `Root` 当作 namespace 值。六类规则按固定映射添加，绝不接受组、repository、额外 namespace、深度或任意参数覆盖。
 
-`--max-depth 0` 将调用限定在该命名空间的精确组，不递归子命名空间。不得以省略 group、全 datastore 清理、循环 `snapshot forget` 或直接删数据文件作为失败回退。
+组级接口只列举该命名空间的精确组，天然不递归子命名空间（等价于深度 0）。CLI 4.0.11 虽在帮助列出 `--max-depth`，却会将该参数转发给不接受此字段的组级 API；真实验收收到参数校验错误，因此不传入该无效选项。用相同组 ID 在子命名空间的真实快照作对照，验证不受影响。不得以省略 group、全 datastore 清理、循环 `snapshot forget` 或直接删数据文件作为失败回退。
 
 凭据继续走私有 FD，沿用 TLS CA/指纹验证；不进入命令行、日志、公开结果或浏览器存储。
 
