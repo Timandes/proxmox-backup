@@ -150,6 +150,8 @@
 !proxmox-backup-operations.test.mjs
 !proxmox-backup-process.mjs
 !proxmox-backup-process.test.mjs
+!proxmox-backup-prune.mjs
+!proxmox-backup-prune.test.mjs
 !proxmox-backup-publication-cleanup.test.mjs
 !proxmox-backup-query-worker.mjs
 !proxmox-backup-query.mjs
@@ -158,6 +160,7 @@
 !proxmox-backup-retention-policy.test.mjs
 !proxmox-backup-retention-store.test.mjs
 !proxmox-backup-retention-upgrade.mjs
+!proxmox-backup-retention-workflow.test.mjs
 !proxmox-backup-run-process.mjs
 !proxmox-backup-run-process.test.mjs
 !proxmox-backup-run-store.mjs

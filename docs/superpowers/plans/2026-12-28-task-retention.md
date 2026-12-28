@@ -45,10 +45,10 @@
 
 **Interfaces:** `pruneBackupGroup(plan,options)`、`previewRetention(plan,options)`使用冻结connection、backupId、policy；`workflow.configureRetention(uid,id,body)`、`workflow.previewRetention(uid,id,body,signal)`；两个POST端点与Spec一致。规范公开行 `{snapshot,keep,protected?}`，完整成功结果提供summary；raw JSON不公开。
 
-- [ ] 写六参数、根/非根namespace、depth0、secret FD和dry-run无删除测试，观察失败。
-- [ ] 写无本地来源权限可预览、陈旧/缺失版本、越权/跨组/非JSON/超限以及网关CSRF等测试，观察失败。
-- [ ] 实现参数白名单、受监管query预览、原生结果严格验证；真实提交后非明确拒绝错误分类为uncertain，不重试。
-- [ ] 运行prune/query/workflow/gateway相关套件通过后提交。
+- [x] 写六参数、根/非根namespace、depth0、secret FD和dry-run无删除测试，观察失败。
+- [x] 写无本地来源权限可预览、陈旧/缺失版本、越权/跨组/非JSON/超限以及网关CSRF等测试，观察失败。
+- [x] 实现参数白名单、受监管query预览、原生结果严格验证；真实提交后非明确拒绝错误分类为uncertain，不重试。
+- [x] 运行prune/query/workflow/gateway相关套件通过后提交。
 
 ## Task 3: 同Run两阶段与连续准入
 

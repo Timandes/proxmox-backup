@@ -7,6 +7,7 @@ import { createSchedulerProcess } from "./proxmox-backup-scheduler.mjs";
 import { createCronAdapter } from "./proxmox-backup-cron-adapter.mjs";
 import { parseSchedule } from "./proxmox-backup-schedule.mjs";
 import { fail, validateTask, connectionFields } from "./proxmox-backup-model.mjs";
+import {normalizeRetention} from './proxmox-backup-retention-policy.mjs';
 import {assertTaskSnapshot,snapshotGroupResource} from './proxmox-backup-snapshots.mjs';
 const keys = (body, allowed) => body && typeof body === "object" && !Array.isArray(body) && Object.keys(body).every((k) => allowed.includes(k));
 const requireKeys = (body, allowed, code = "invalid_task") => {
@@ -117,7 +118,7 @@ function createWorkflow({ stateDir, cliPath, shares, clock = Date.now, timeout =
       }
     },
     async create(uid, body) {
-      requireKeys(body, ["name", "type", "targetId", "config", "execution"]);
+      requireKeys(body, ["name", "type", "targetId", "config", "execution", "retention"]);
       const data = validateTask(body, { allowUnnamed: true });
       await ready();
       const grant = await authorize(uid, data);
@@ -125,7 +126,7 @@ function createWorkflow({ stateDir, cliPath, shares, clock = Date.now, timeout =
       return find(created.id);
     },
     async update(uid, id, body) {
-      requireKeys(body, ["name", "targetId", "config", "execution", "expectedRevision"]);
+      requireKeys(body, ["name", "targetId", "config", "execution", "retention", "expectedRevision"]);
       await ready();
       const old = await find(id);
       revision(old, body);
@@ -175,6 +176,25 @@ function createWorkflow({ stateDir, cliPath, shares, clock = Date.now, timeout =
         after = date;
       }
       return { occurrences };
+    },
+    async configureRetention(uid,id,body){
+      requireKeys(body,['retention','expectedRevision'],'invalid_retention');
+      if(typeof body.expectedRevision!=='string'||!/^[a-f0-9]{64}$/.test(body.expectedRevision))fail('task_changed',409);
+      if(!Object.hasOwn(body,'retention'))fail('invalid_retention');
+      const policy=normalizeRetention(body.retention);
+      await ready();const task=await find(id);revision(task,body);
+      if(task.type!=='backup')fail('invalid_task');
+      await store.saveRetention(id,policy,body.expectedRevision);await sync();return find(id);
+    },
+    async previewRetention(uid,id,body,signal){
+      requireKeys(body,['retention','expectedRevision'],'invalid_retention');
+      if(typeof body.expectedRevision!=='string'||!/^[a-f0-9]{64}$/.test(body.expectedRevision))fail('task_changed',409);
+      if(!Object.hasOwn(body,'retention'))fail('invalid_retention');
+      const policy=normalizeRetention(body.retention);
+      await ready();const resolved=await store.resolveTask(id,{canonical:true});revision(resolved.task,body);
+      if(resolved.task.type!=='backup')fail('invalid_task');
+      if(policy.mode==='keep-all')return {skipped:true,reason:'keep_all'};
+      return queries.execute({query:'retentionPreview',backupId:resolved.task.config.backupId,policy,connection:connection(resolved.target),credential:resolved.secret},{signal,timeout:Math.min(timeout,300000)});
     },
     async configureSchedule(uid, id, body) {
       requireKeys(body, ["schedule", "expectedRevision"], "invalid_schedule");
