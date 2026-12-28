@@ -1,4 +1,7 @@
 const messages = {
+  invalid_retention:'请至少填写一项正整数保留规则。',
+  prune_uncertain:'清理结果待核对，请读取 PBS 快照；不会自动重试清理。',
+  cli_lock_failed:'PBS 备份组正被其他操作占用，清理已拒绝。',
   connection_failed:'连接失败，请核对目标配置、凭据和网络。',
   connection_timeout:'连接测试超时。',
   authentication_failed:'目标认证失败，请编辑目标凭据。',
