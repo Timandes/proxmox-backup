@@ -40,11 +40,12 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
    admitRun:(request,options)=>access(()=>transaction(()=>{
     if(!request||!options||!['manual','schedule'].includes(request.trigger))fail('invalid_run');
     let task=taskRow(request.taskId);const target=targetRow(task.targetId);
-    const failure=options.failureDetail;if(failure!==undefined&&!RUN_DETAILS.has(failure))fail('invalid_run');
+    let failure=options.failureDetail;if(failure!==undefined&&!RUN_DETAILS.has(failure))fail('invalid_run');
     const nowMs=time(options.now),end=time(options.deadlineAt);
     const requestedAt=options.requestedAt??options.now;time(requestedAt);
     if(options.expired!==undefined&&typeof options.expired!=='boolean')fail('invalid_run');
     const expired=end<=nowMs||options.expired===true;const scheduled=request.trigger==='schedule',o=request.occurrence;
+    if(options.groupBusy?.(task)===true){if(!scheduled)fail('operation_busy',409);failure='operation_busy';}
     if(request.triggeredByUid!==null&&!uid(request.triggeredByUid)||!uid(options.executionUid)&&!(failure&&options.executionUid===null))fail('invalid_run');
     let triggerKey=null;
     if(scheduled){
@@ -104,6 +105,7 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
     const r=read(runId);if(r.state!=='running'||r.kind!=='backup'||!r.retention||!checkpoint||Object.keys(checkpoint).some(k=>!['snapshot','archive','finishedAt'].includes(k)))fail('invalid_run');
     const backup={state:'succeeded',...checkpoint};
     if(r.backup){if(JSON.stringify(r.backup)!==JSON.stringify(backup))fail('invalid_run');return r;}
+    if(clock()>=time(r.deadlineAt))fail('backup_checkpoint_expired',409);
     return save({...r,backup,snapshot:checkpoint.snapshot,archive:checkpoint.archive});
    })),
    startRetention:(runId,startedAt)=>access(()=>transaction(()=>{

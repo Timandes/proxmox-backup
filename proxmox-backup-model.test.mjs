@@ -17,7 +17,7 @@ const invalid=code=>error=>error.code===code&&!String(error).includes('synthetic
 test('typed_task_defaults',()=>{
   assert.equal(typeof model.validateExecution,'function');
   assert.deepEqual(model.validateExecution(undefined),{timeoutSeconds:1800,overlapPolicy:'skip'});
-  assert.deepEqual(model.validateTask(input()),{...input(),execution:{timeoutSeconds:1800,overlapPolicy:'skip'}});
+  assert.deepEqual(model.validateTask(input()),{...input(),execution:{timeoutSeconds:1800,overlapPolicy:'skip'},retention:{mode:'keep-all'}});
 });
 
 test('restore_run_owns_restore_task_but_snapshot_keeps_source_group',()=>{

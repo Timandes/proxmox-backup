@@ -63,7 +63,10 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    // The worker verified the snapshot/archive and the supervisor proved exit.
    // No mutation is allowed until this separate durable checkpoint commits.
    try{e.run=await store.checkpointBackup(e.run.id,e.observedBackup);}
-   catch(error){e.checkpointInterrupted=true;throw error;}
+   catch(error){
+    if(error.code==='backup_checkpoint_expired'){e.observedBackup=undefined;e.decision??={state:'timed_out',detail:'cli_timeout'};await settle(e,e.decision);await pump();return;}
+    e.checkpointInterrupted=true;throw error;
+   }
    if(e.run.retention.policy.mode==='rules'){
     if(closed||e.checkpointInterrupted||!(remaining(e)>0)){
      await settle(e,{state:'succeeded',retention:{...e.run.retention,state:'skipped',reason:closed||e.checkpointInterrupted?'operation_interrupted':'budget_exhausted',finishedAt:iso()}});await pump();return;
@@ -165,13 +168,11 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    return serial(async()=>{
    if(closed)fail('workflow_unavailable',503);
    if(backgroundError)fail('storage_unavailable',503);
-   const current=await store.resolveTask(task.id,{canonical:true,allowMissingCredential:true});
-   const exclusive=current.task.type==='backup'&&current.task.retention?.mode==='rules';
    if(mutations.has(remoteResource))fail('operation_busy',409);
-   const busy=[...entries.values()].some(e=>e.run.taskId!==task.id&&e.remoteResource===remoteResource&&(exclusive||e.exclusive));
-   if(busy&&request.trigger==='manual')fail('operation_busy',409);
-   if(busy)prepared={...prepared,failureDetail:'operation_busy'};
-   const admission=await store.admitRun(request,{now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
+   // Evaluated synchronously in the admission transaction against the actual
+   // policy being frozen, so policy-only edits cannot race group exclusion.
+   const groupBusy=accepted=>[...entries.values()].some(e=>e.run.taskId!==task.id&&e.remoteResource===remoteResource&&((accepted.type==='backup'&&accepted.retention?.mode==='rules')||e.exclusive));
+   const admission=await store.admitRun(request,{groupBusy,now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
    const run=admission.run;
    if(admission.duplicate||run.state!=='queued')return run;
    // Re-resolve after the one-time binding; the pre-bind snapshot is stale.

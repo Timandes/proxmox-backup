@@ -10,9 +10,11 @@ async function fixture(t,rows=[row,{...row,'backup-time':1767225601,keep:false,p
  const cliPath=dir+'/cli';await writeFile(cliPath,`#!${process.execPath}
 import fs from 'node:fs';import assert from 'node:assert/strict';
 const d=${JSON.stringify(dir)},a=process.argv.slice(2);assert.equal(fs.readFileSync(3,'utf8').trim(),'synthetic-private');assert.equal(process.env.PBS_PASSWORD,undefined);
-fs.writeFileSync(d+'/args',JSON.stringify(a));if(!a.includes('--dry-run'))fs.writeFileSync(d+'/submitted','yes');
+if(a[0]==='prune')fs.writeFileSync(d+'/args',JSON.stringify(a));if(a[0]==='prune'&&!a.includes('--dry-run'))fs.writeFileSync(d+'/submitted','yes');
+if(a[0]==='snapshot'&&fs.existsSync(d+'/after-error')){console.error('permission check failed');process.exit(1);}
 if(fs.existsSync(d+'/error')){console.error(fs.readFileSync(d+'/error','utf8'));process.exit(1);}
-console.log(fs.readFileSync(d+'/rows','utf8'));
+const text=fs.readFileSync(d+'/rows','utf8');console.log(text);
+if(a[0]==='prune'&&!a.includes('--dry-run')&&!fs.existsSync(d+'/partial')){try{const rows=JSON.parse(text);if(Array.isArray(rows))fs.writeFileSync(d+'/rows',JSON.stringify(rows.filter(r=>r.keep)));}catch{}}
 `,{mode:0o700});
  return {dir,plan:{backupId,policy:{mode:'rules',keepLast:2},connection:{host:'backup.example.test',port:8007,datastore:'main',namespace:'lab/source',authMethod:'password',username:'tester@pbs'},credential:'synthetic-private',runtime:{cliPath,workRoot:dir}},options:{remainingMs:()=>5000}};
 }
@@ -38,4 +40,10 @@ test('native explicit rejection is failed; lost or malformed acknowledgement is 
  assert.equal(typeof subject.pruneBackupGroup,'function');
  for(const [message,code] of [['permission check failed','cli_permission_denied'],['authentication failed','cli_auth_failed'],['unable to acquire lock','cli_lock_failed'],['connection reset by peer','prune_uncertain'],['TLS error while reading response','prune_uncertain']]){const f=await fixture(t);await writeFile(f.dir+'/error',message);await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code});}
  for(const payload of ['{broken','{}',' '.repeat(4*1024*1024+1)]){const f=await fixture(t);await writeFile(f.dir+'/rows',payload);await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code:'prune_uncertain'});}
+});
+test('native success with a failed removal is reconciled as uncertain without retry',async t=>{
+ const f=await fixture(t);await writeFile(f.dir+'/partial','yes');await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code:'prune_uncertain'});
+});
+test('post-prune verification failure cannot be mistaken for an explicit prune rejection',async t=>{
+ const f=await fixture(t);await writeFile(f.dir+'/after-error','yes');await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code:'prune_uncertain'});
 });

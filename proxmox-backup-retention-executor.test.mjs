@@ -50,11 +50,24 @@ test('failed intent never launches cleanup; committed intent with lost acknowled
 });
 test('lost result after proven prune exit becomes uncertain and releases claim',async t=>{
  const f=await started(t);f.handles[0].finish(success(f.task));await until(()=>f.handles.length===2);
- // The fixture can reject its result through an alternate manager handle.
- const h=f.handles[1];h.finish({state:'failed',detail:'operation_interrupted'});await until(async()=>!['running','stopping'].includes((await f.store.getRun(f.task.id,f.run.id)).state));const r=await f.store.getRun(f.task.id,f.run.id);assert.equal(r.state,'succeeded');assert.equal(r.retention.state,'uncertain');
+ const h=f.handles[1];h.loseResult();await until(async()=>!['running','stopping'].includes((await f.store.getRun(f.task.id,f.run.id)).state));const r=await f.store.getRun(f.task.id,f.run.id);assert.equal(r.state,'succeeded');assert.equal(r.retention.state,'uncertain');
  let entered=false;await f.executor.withSnapshotMutation(JSON.stringify(['pbs.example.test',8007,'main','','host',f.task.config.backupId]),async()=>entered=true);assert(entered);
 });
 test('checkpoint acknowledgement failure retains observed backup and prevents prune on shutdown',async t=>{
  const f=await started(t);const checkpoint=f.store.checkpointBackup;let calls=0;f.store.checkpointBackup=async(...args)=>{if(calls++===0)throw Error('injected checkpoint write failure');return checkpoint(...args);};
  f.handles[0].finish(success(f.task));await flush();assert.equal(f.handles.length,1);await f.executor.stop();const r=await f.store.getRun(f.task.id,f.run.id);assert.equal(r.state,'succeeded');assert.equal(r.backup.state,'succeeded');assert.equal(r.retention.state,'skipped');assert.equal(f.handles.length,1);
+});
+test('scheduled admission uses policy current at atomic acceptance even when authorization awaited',async t=>{
+ const f=await fixture(t,createExecutor);let source=await f.task({scheduled:true});
+ const restore=await f.store.createTask({name:'Restore',type:'restore',targetId:f.target.id,config:{snapshot:`host/gui-${source.id}/2030-01-01T00:00:00Z`,archive:'data.pxar',destinationShareId:'restore',destination:'new'}},{creatorUid:0});await f.executor.submit(f.request(restore));await until(()=>f.handles.length===1);
+ // Policy can change without changing execution identity, including at the
+ // asynchronous store admission boundary after source authorization.
+ const admit=f.store.admitRun;let injected=false;
+ f.store.admitRun=async(request,options)=>{if(!injected){injected=true;source=await f.store.saveRetention(source.id,rules,source.expectedRevision);}return admit(request,options);};
+ const run=await f.executor.submit(f.request(source,'schedule'));assert.equal(run.state,'skipped');assert.equal(run.detail,'operation_busy');assert.deepEqual(run.retention.policy,rules);assert.equal(f.handles.length,1);
+});
+test('backup success cannot become durable after total deadline and must not launch prune',async t=>{
+ const f=await started(t,{timeout:5});const checkpoint=f.store.checkpointBackup;let delayed=false;
+ f.store.checkpointBackup=async(...args)=>{if(!delayed){delayed=true;await f.advance(5000);}return checkpoint(...args);};
+ f.handles[0].finish(success(f.task));await until(async()=>!['running','stopping'].includes((await f.store.getRun(f.task.id,f.run.id)).state));const run=await f.store.getRun(f.task.id,f.run.id);assert.equal(run.state,'timed_out');assert.equal(run.backup,undefined);assert.equal(f.handles.length,1);
 });

@@ -17,7 +17,7 @@ export function classifyCliError(text){
   if(typeof text!=='string')return 'cli_failed';
   if(/(?:snapshot|backup).*?(?:is protected|protected from)|cannot (?:remove|delete|forget).*?protected|protected (?:snapshot|backup)/i.test(text))return 'snapshot_protected';
   if(/(?:snapshot|backup).*?(?:not found|does not exist)|no such (?:snapshot|backup)/i.test(text))return 'snapshot_not_found';
-  if(/unable to (?:acquire|get|lock)|(?:cannot|could not|failed to) (?:acquire|obtain).*lock|lock.*(?:busy|timeout)/i.test(text))return 'cli_lock_failed';
+  if(/(?:unable|cannot|could not|failed) to (?:acquire|obtain|get).*lock|unable to lock|lock.*(?:busy|timeout)/i.test(text))return 'cli_lock_failed';
   if(/no space left on device|disk quota exceeded/i.test(text))return 'insufficient_space';
   if(/authentication failed|authentication failure|invalid (?:credentials|token)|(?:http\s*)?401\b|unauthorized|no ticket/i.test(text))return 'cli_auth_failed';
   if(/permission (?:check )?(?:failed|denied)|access denied|(?:http\s*)?403\b|forbidden|missing (?:privilege|permission)/i.test(text))return 'cli_permission_denied';
