@@ -37,6 +37,12 @@ if(process.argv.includes('--verify-restart')){
   for(const id of saved.runIds)assert(runs.some(r=>r.id===id&&r.state==='succeeded'));
   await request(`targets/${target.id}/test`,{method:'POST',body:{expectedRevision:target.revision}});
   const {run}=await request(`tasks/${task.id}/run`,{method:'POST',expected:202,body:{expectedRevision:task.expectedRevision}});await finished(task.id,run);
+  const retentionReceipt=JSON.parse(await readFile('/fixture/results/retention-receipt.json','utf8'));
+  const retained=await taskById(retentionReceipt.taskId);assert.deepEqual(retained.retention,retentionReceipt.policy);
+  const savedCleanup=(await request(`tasks/${retained.id}/runs`)).runs.find(r=>r.id===retentionReceipt.runId);assert.equal(savedCleanup.backup.state,'succeeded');assert.equal(savedCleanup.retention.state,'succeeded');
+  const afterRestart=await finished(retained.id,(await request(`tasks/${retained.id}/run`,{method:'POST',expected:202,body:{expectedRevision:retained.expectedRevision}})).run);assert.equal(afterRestart.retention.state,'succeeded');
+  const limitedHistory=(await request(`tasks/${retentionReceipt.limitedTaskId}/runs`)).runs;assert(limitedHistory.some(r=>r.state==='succeeded'&&r.retention.state==='failed'&&r.retention.detail==='cli_permission_denied'));
+  console.log('PASS restart: retention policy, backup checkpoint, cleanup success and permission warning survive; native prune succeeds again');
   console.log('PASS restart: target, saved credential, stable share ID, tasks and history preserved; real backup succeeded again');
 }else{
   const {shares}=await request('shares');assert.equal(shares.length,2,JSON.stringify(shares));
@@ -113,7 +119,48 @@ if(process.argv.includes('--verify-restart')){
   for(const file of ['alpha.txt','binary.bin','nested/中文.txt'])assert.equal(sha(await readFile(join('/fixture/source',file))),sha(await readFile(join('/fixture/restore/restored',file))));
   console.log('PASS namespace isolation, protected/permission rejection, exact and last snapshot deletion; other groups, history and source hashes preserved');
 
+  // Retention uses only disposable synthetic groups, never an external server.
+  const {task:retentionTask}=await request('tasks',{method:'POST',expected:201,body:{name:'Retention acceptance',type:'backup',targetId:target.id,config:{shareId:source.id,source:''}}});
+  for(let i=0;i<4;i++){
+    const current=await taskById(retentionTask.id);await finished(current.id,(await request(`tasks/${current.id}/run`,{method:'POST',expected:202,body:{expectedRevision:current.expectedRevision}})).run);
+    await new Promise(r=>setTimeout(r,1100));
+  }
+  let retentionCurrent=await taskById(retentionTask.id);
+  const listRetention=async()=>(await request(`tasks/${retentionTask.id}/snapshots`,{method:'POST',body:{expectedRevision:(await taskById(retentionTask.id)).expectedRevision}})).snapshots;
+  const originalRows=await listRetention();assert.equal(originalRows.length,4);
+  const oldest=[...originalRows].sort((a,b)=>a.snapshot.localeCompare(b.snapshot))[0];
+  await cli(['snapshot','protected','update',oldest.snapshot,'true','--ns',namespace]);
+  const child=namespace+'/child';await cli(['namespace','create',child]);
+  await cli(['backup','data.pxar:/fixture/source','--backup-type','host','--backup-id',retentionTask.config.backupId,'--backup-time',String(Math.floor(Date.now()/1000)-60),'--crypt-mode','none','--ns',child]);
+  const groupRows=ns=>runCli('/usr/local/bin/proxmox-backup-client',['snapshot','list','host/'+retentionTask.config.backupId,'--repository','acceptance@pbs@pbs:8007:acceptance','--ns',ns,'--output-format','json'],credentials,{credential:credentials.secret,remainingMs:()=>30000,tempDir:'/tmp',json:true});
+  const childBefore=await groupRows(child);
+  const policy={mode:'rules',keepLast:2};
+  const preview=await request(`tasks/${retentionTask.id}/retention/preview`,{method:'POST',body:{expectedRevision:retentionCurrent.expectedRevision,retention:policy}});
+  assert.equal(preview.rows.length,4);assert.equal(preview.summary.kept,3);assert.equal(preview.summary.removed,1);assert.equal(preview.summary.protected,1);
+  assert.equal((await listRetention()).length,4,'dry-run must not delete');
+  ({task:retentionCurrent}=await request(`tasks/${retentionTask.id}/retention`,{method:'POST',body:{expectedRevision:retentionCurrent.expectedRevision,retention:policy}}));
+  const cleanup=await finished(retentionTask.id,(await request(`tasks/${retentionTask.id}/run`,{method:'POST',expected:202,body:{expectedRevision:retentionCurrent.expectedRevision}})).run);
+  assert.equal(cleanup.backup.state,'succeeded');assert.equal(cleanup.retention.state,'succeeded',JSON.stringify(cleanup));assert.equal(cleanup.retention.summary.protected,1);
+  const kept=await listRetention();assert.equal(kept.length,3);assert(kept.some(r=>r.snapshot===oldest.snapshot&&r.protected));
+  assert.deepEqual(await groupRows(child),childBefore,'depth0 must preserve same group in child namespace');
+  for(const guard of guards){const current=await taskById(guard.task.id);assert.deepEqual((await request(`tasks/${current.id}/snapshots`,{method:'POST',body:{expectedRevision:current.expectedRevision}})).snapshots,guard.snapshots);}
+  const newest=[...kept].sort((a,b)=>b.snapshot.localeCompare(a.snapshot))[0];
+  const retainedRestore=await request(`tasks/${retentionTask.id}/restore`,{method:'POST',expected:202,body:{expectedRevision:retentionCurrent.expectedRevision,snapshot:newest.snapshot,archive:'data.pxar',shareId:destination.id,destination:'retention-restored'}});await finished(retainedRestore.task.id,retainedRestore.run);
+  for(const file of ['alpha.txt','binary.bin','nested/中文.txt'])assert.equal(sha(await readFile(join('/fixture/source',file))),sha(await readFile(join('/fixture/restore/retention-restored',file))));
+  console.log('PASS native retention: dry-run, keepLast2 + protected, exact group and child namespace isolation, retained restore hashes');
+  const rootControl=guards[1].task;let rootCurrent=await taskById(rootControl.id);
+  ({task:rootCurrent}=await request(`tasks/${rootCurrent.id}/retention`,{method:'POST',body:{expectedRevision:rootCurrent.expectedRevision,retention:{mode:'rules',keepLast:1}}}));
+  const rootCleanup=await finished(rootCurrent.id,(await request(`tasks/${rootCurrent.id}/run`,{method:'POST',expected:202,body:{expectedRevision:rootCurrent.expectedRevision}})).run);assert.equal(rootCleanup.retention.state,'succeeded');
+  const {target:limitedTarget}=await request('targets',{method:'POST',expected:201,body:{...credentials,username:'backup-only@pbs',secret:'local-isolated-backup-only-password',name:'Backup-only acceptance'}});
+  const {task:limitedTask}=await request('tasks',{method:'POST',expected:201,body:{name:'No prune privilege',type:'backup',targetId:limitedTarget.id,config:{shareId:source.id,source:''},retention:policy}});
+  const deniedCleanup=await finished(limitedTask.id,(await request(`tasks/${limitedTask.id}/run`,{method:'POST',expected:202,body:{expectedRevision:limitedTask.expectedRevision}})).run);assert.equal(deniedCleanup.backup.state,'succeeded');assert.equal(deniedCleanup.retention.state,'failed');assert.equal(deniedCleanup.retention.detail,'cli_permission_denied');
+  console.log('PASS root namespace native prune and backup-only ACL: backup succeeds, cleanup permission warning persists');
+  ({task:retentionCurrent}=await request(`tasks/${retentionTask.id}/schedule`,{method:'POST',body:{expectedRevision:retentionCurrent.expectedRevision,schedule}}));
+  const scheduledCleanup=await waitFor(async()=>{const {runs}=await request(`tasks/${retentionTask.id}/runs`);return runs.find(r=>r.trigger==='schedule'&&r.state==='succeeded');},'scheduled native prune');assert.equal(scheduledCleanup.retention.state,'succeeded');
+  retentionCurrent=await taskById(retentionTask.id);await request(`tasks/${retentionTask.id}/schedule`,{method:'POST',body:{expectedRevision:retentionCurrent.expectedRevision,schedule:{...schedule,enabled:false}}});
+  console.log('PASS actual Cron backup followed by native prune');
+  await writeFile('/fixture/results/retention-receipt.json',JSON.stringify({taskId:retentionTask.id,runId:cleanup.id,policy,limitedTaskId:limitedTask.id}));
   await writeFile('/fixture/results/receipt.json',JSON.stringify({targetId:target.id,taskId:task.id,shareId:source.id,runIds:[backup.id,scheduled.id],restoreTaskId:restore.task.id},null,2));
-  const tree=await readdir('/fixture/restore');assert.deepEqual(tree,['restored'],'no leftover restore workspaces');
+  const tree=await readdir('/fixture/restore');assert.deepEqual(tree.sort(),['restored','retention-restored'].sort(),'no leftover restore workspaces');
   console.log('PASS no leftover restore staging directories');
 }

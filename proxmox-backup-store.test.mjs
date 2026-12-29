@@ -142,7 +142,7 @@ test('typed tasks persist canonical config and trusted creator without accepting
  await assert.rejects(store.createTask({name:'Bad',type:'backup',targetId:a.id,config:{shareId:'fixture',source:''},executionUid:1000}),{code:'invalid_task'});
  const restore=await store.createTask({name:'Restore',type:'restore',targetId:a.id,config:{snapshot:'host/gui-'+backup.id+'/2030-01-01T00:00:00Z',archive:'data.pxar',destinationShareId:'fixture',destination:'restore'}});assert.equal(restore.schedule,null);assert.equal(restore.executionUid,null);
  await assert.rejects(store.upsertRun(run(backup.id,null,{kind:'restore'})),{code:'invalid_run'});
- await store.close();const db=new (await import('node:sqlite')).DatabaseSync(join(dir,'state/workflow.sqlite'));assert.equal(db.prepare('PRAGMA user_version').get().user_version,2);const cols=db.prepare('PRAGMA table_info(tasks)').all().map(x=>x.name);assert(!cols.includes('source'));assert(!cols.includes('manual_at'));db.close();
+ await store.close();const db=new (await import('node:sqlite')).DatabaseSync(join(dir,'state/workflow.sqlite'));assert.equal(db.prepare('PRAGMA user_version').get().user_version,3);const cols=db.prepare('PRAGMA table_info(tasks)').all().map(x=>x.name);assert(!cols.includes('source'));assert(!cols.includes('manual_at'));assert(cols.includes('retention'));db.close();
  const reopened=createStateStore({stateDir:join(dir,'state')});t.after(()=>reopened.close());assert.equal((await reopened.listTasks()).find(x=>x.id===backup.id).executionUid,0);
 });
 

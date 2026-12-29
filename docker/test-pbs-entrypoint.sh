@@ -40,6 +40,10 @@ fi
 if ! proxmox-backup-manager user list --output-format json | grep -q '"userid":"reader@pbs"'; then
   proxmox-backup-manager user create reader@pbs --enable true --password local-isolated-reader-password >/dev/null
 fi
+if ! proxmox-backup-manager user list --output-format json | grep -q '"userid":"backup-only@pbs"'; then
+  proxmox-backup-manager user create backup-only@pbs --enable true --password local-isolated-backup-only-password >/dev/null
+fi
+proxmox-backup-manager acl update /datastore/acceptance DatastoreBackup --auth-id backup-only@pbs >/dev/null
 proxmox-backup-manager acl update /datastore/acceptance DatastoreReader --auth-id reader@pbs >/dev/null
 proxmox-backup-manager acl update /datastore/acceptance DatastoreAdmin --auth-id acceptance@pbs >/dev/null
 touch /run/pb-acceptance-ready

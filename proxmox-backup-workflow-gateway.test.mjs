@@ -162,3 +162,17 @@ test('snapshot deletion endpoint enforces identity same-origin JSON revision and
  assert.equal((await call(path,'POST',{...body,snapshot:body.snapshot+'/extra'},{...admin,...origin})).status,400);
  assert.equal((await call('/tasks')).status,200);
 });
+test('retention endpoints require same-origin administrator, fresh revision and strict policy',async t=>{
+ const {call,targetId}=await fixture(t);const headers={...admin,...origin};
+ const task=JSON.parse((await call('/tasks','POST',{name:'Retention',type:'backup',targetId,config:{shareId:'share-test',source:''}},headers)).body).task;
+ const body={retention:{mode:'rules',keepLast:2},expectedRevision:task.expectedRevision};const path='/tasks/'+task.id+'/retention';
+ for(const endpoint of [path,path+'/preview']){
+  assert.equal((await call(endpoint,'POST',body,admin)).status,403);
+  assert.equal((await call(endpoint,'POST',body,{...headers,'x-trim-isadmin':'false'})).status,403);
+  assert.equal((await call(endpoint,'POST',{retention:body.retention},headers)).status,409);
+  assert.equal((await call(endpoint,'POST',{...body,retention:{mode:'rules',keepLast:0}},headers)).status,400);
+ }
+ assert.equal((await call(path+'/preview','POST',{...body,retention:{mode:'keep-all'}},headers)).status,200);
+ const saved=await call(path,'POST',body,headers);assert.equal(saved.status,200);assert.deepEqual(JSON.parse(saved.body).task.retention,body.retention);
+ assert.equal((await call(path+'/preview','POST',body,headers)).status,409);
+});

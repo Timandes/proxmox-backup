@@ -1,3 +1,4 @@
+import {normalizeRetention} from './proxmox-backup-retention-policy.mjs';
 // Browser and backend share this explicit field order; object insertion order is irrelevant.
 const configIdentity=task=>task.type==='backup'
   ?[task.config?.shareId,task.config?.source,task.config?.backupId,task.config?.archive]
@@ -8,7 +9,7 @@ export const executionIdentity=task=>[task.id,task.type,task.targetId,configIden
 export function taskRevision(task) {
   if(!task)return '';
   if(!task.type)return JSON.stringify([task.id,task.name,task.shareId,task.source,task.targetId,task.revision,task.targetRevision]);
-  return JSON.stringify([...executionIdentity(task),task.name,task.revision,task.scheduleRevision,schedule(task.schedule),task.targetRevision]);
+  return JSON.stringify([...executionIdentity(task),task.name,task.revision,task.scheduleRevision,schedule(task.schedule),task.targetRevision,...(task.type==='backup'?[normalizeRetention(task.retention)]:[])]);
 }
 export async function taskPrecondition(task) {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(taskRevision(task)));

@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {RetentionOutcome} from './proxmox-backup-retention-form.jsx';
 import {Time} from './proxmox-backup-ui.jsx';
 import {ScheduleForm} from './proxmox-backup-schedule-form.jsx';
 import {workflowMessage, workflowRequest, workflowState} from './proxmox-backup-workflow-api.mjs';
@@ -19,7 +20,7 @@ export function RunHistory({runs = []}) {
         <strong>{run.state === 'skipped' ? '已跳过' : workflowState(run.state)}</strong></p>
       <p>开始时间：<Time value={run.startedAt} />
         {run.finishedAt && <> · 结束时间：<Time value={run.finishedAt} /></>}</p>
-      {run.detail && <p>{workflowMessage(run.detail)}</p>}
+      {run.detail && <p>{workflowMessage(run.detail)}</p>}<RetentionOutcome run={run}/>
     </li>)}</ol> : <p>暂无运行记录。</p>}
   </div>;
 }

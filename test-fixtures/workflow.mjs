@@ -58,6 +58,12 @@ if(a[0]==='backup'){
  mkdirSync(join(store,id),{recursive:true});
  cpSync(a[1].slice('data.pxar:'.length),join(store,id,'files'),{recursive:true});
  writeFileSync(join(store,'snapshot.json'),JSON.stringify({'backup-type':'host','backup-id':id,'backup-time':time}));
+} else if(a[0]==='prune'){
+ assert(!a.includes('--max-depth'));assert.equal(flag('--ns'),'test');
+ const row=JSON.parse(readFileSync(join(store,'snapshot.json')));assert.equal(a[1],'host/'+row['backup-id']);
+ if(!a.includes('--dry-run'))writeFileSync(join(store,'prune-called'),'yes');
+ if(existsSync(join(store,'prune-error'))){console.error(readFileSync(join(store,'prune-error'),'utf8'));process.exit(1);}
+ console.log(JSON.stringify([{...row,keep:true,protected:false}]));
 } else if(a[0]==='snapshot'&&a[1]==='list'){
  const row=existsSync(join(store,'snapshot.json'))?JSON.parse(readFileSync(join(store,'snapshot.json'))):null;
  assert(!row||a[2]==='host/'+row['backup-id']);

@@ -48,7 +48,7 @@ export function createGatewayApp({cliPath = PB_CLI_PATH, timeout = 2500, stateDi
   const workflow = createWorkflow({cliPath,stateDir,shares,timeout:operationTimeout,clock,processes,queries,scheduler,getRuntime});
   app.locals.workflow=workflow;
   const errors = new Map([
-    ['snapshot_protected',409],['snapshot_not_found',404],['snapshot_delete_uncertain',502],
+    ['invalid_retention',400],['prune_uncertain',502],['cli_lock_failed',502],['snapshot_protected',409],['snapshot_not_found',404],['snapshot_delete_uncertain',502],
     ['target_not_found',404],['target_changed',409],['target_in_use',409],['credential_missing',409],['runtime_unsupported',503],['run_not_found',404],['invalid_task',400],['invalid_connection',400],['invalid_path',400],['unsafe_path',400],
     ['snapshot_not_allowed',400],['archive_not_allowed',400],['task_not_found',404],['task_changed',409],
     ['authorization_required',403],['authorization_unavailable',503],['workflow_unavailable',503],
@@ -104,6 +104,8 @@ export function createGatewayApp({cliPath = PB_CLI_PATH, timeout = 2500, stateDi
   app.post(PB_PREFIX+'/api/targets/:id/delete',...json,targetPrecondition,action(async(req,uid)=>({body:await workflow.deleteTarget(uid,req.params.id,req.body)})));
   app.post(PB_PREFIX+'/api/tasks/:id/delete',...json,precondition,action(async(req,uid)=>({body:await workflow.deleteTask(uid,req.params.id,req.body)})));
   app.post(PB_PREFIX+'/api/tasks/:id/runs/:runId/delete',...json,precondition,action(async(req,uid)=>({body:await workflow.deleteRun(uid,req.params.id,req.params.runId,req.body)})));
+  app.post(PB_PREFIX+'/api/tasks/:id/retention',...json,precondition,action(async(req,uid)=>({body:{task:await workflow.configureRetention(uid,req.params.id,req.body)}})));
+  app.post(PB_PREFIX+'/api/tasks/:id/retention/preview',...json,precondition,action(async(req,uid,signal)=>({body:await workflow.previewRetention(uid,req.params.id,req.body,signal)})));
   app.post(PB_PREFIX+'/api/tasks/:id/schedule',...json,precondition,action(async(req,uid)=>({body:{task:await workflow.configureSchedule(uid,req.params.id,req.body)}})));
   app.post(PB_PREFIX+'/api/tasks',...json,action(async(req,uid)=>({status:201,body:{task:await workflow.create(uid,req.body)}})));
   app.post(PB_PREFIX+'/api/tasks/:id',...json,precondition,action(async(req,uid)=>({body:{task:await workflow.update(uid,req.params.id,req.body)}})));

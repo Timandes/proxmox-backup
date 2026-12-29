@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {executionKey,fail,validateStoredRun,targetSummary} from './proxmox-backup-model.mjs';
 import {RUN_DETAILS} from './proxmox-backup-errors.mjs';
 import {writeRun} from './proxmox-backup-schema.mjs';
+import {normalizeRetention,terminalRetention} from './proxmox-backup-retention-policy.mjs';
 
 const terminal=new Set(['succeeded','failed','interrupted','skipped','cancelled','timed_out','expired']);
 const uid=value=>Number.isSafeInteger(value)&&value>=0&&value<=0xfffffffe;
@@ -16,7 +17,7 @@ const time=value=>{
 export function createRunStore({db,access,transaction,taskRow,targetRow,taskVersion,publicTask,clock,pruneRuns}){
  const rows=sql=>db().prepare(sql).all().map(row=>JSON.parse(row.body));
  const read=id=>{const row=db().prepare('SELECT body FROM runs WHERE id=?').get(id);if(!row)fail('run_not_found',404);return JSON.parse(row.body);};
- const save=r=>{const validated=validateStoredRun(r,{taskType:taskRow(r.taskId).type,legacy:r.recordOrigin==='legacy'});writeRun(db(),validated);pruneRuns();return validated;};
+ const save=r=>{if(terminal.has(r.state)&&r.retention)r={...r,retention:terminalRetention(r,r.finishedAt)};const validated=validateStoredRun(r,{taskType:taskRow(r.taskId).type,legacy:r.recordOrigin==='legacy'});writeRun(db(),validated);pruneRuns();return validated;};
  const settings=()=>({scheduledConcurrency:db().prepare("SELECT value FROM metadata WHERE key='scheduled_concurrency'").get().value});
  function bind(task,identity){
   if(!uid(identity))fail('invalid_run');
@@ -39,11 +40,12 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
    admitRun:(request,options)=>access(()=>transaction(()=>{
     if(!request||!options||!['manual','schedule'].includes(request.trigger))fail('invalid_run');
     let task=taskRow(request.taskId);const target=targetRow(task.targetId);
-    const failure=options.failureDetail;if(failure!==undefined&&!RUN_DETAILS.has(failure))fail('invalid_run');
+    let failure=options.failureDetail;if(failure!==undefined&&!RUN_DETAILS.has(failure))fail('invalid_run');
     const nowMs=time(options.now),end=time(options.deadlineAt);
     const requestedAt=options.requestedAt??options.now;time(requestedAt);
     if(options.expired!==undefined&&typeof options.expired!=='boolean')fail('invalid_run');
     const expired=end<=nowMs||options.expired===true;const scheduled=request.trigger==='schedule',o=request.occurrence;
+    if(options.groupBusy?.(task)===true){if(!scheduled)fail('operation_busy',409);failure='operation_busy';}
     if(request.triggeredByUid!==null&&!uid(request.triggeredByUid)||!uid(options.executionUid)&&!(failure&&options.executionUid===null))fail('invalid_run');
     let triggerKey=null;
     if(scheduled){
@@ -68,8 +70,8 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
      task=bind(task,request.triggeredByUid);
     }
     const seq=db().prepare("UPDATE metadata SET value=value+1 WHERE key='run_sequence' RETURNING value").get().value;
-    const run={id:randomUUID(),taskId:task.id,kind:task.type,targetId:target.id,targetRevision:target.revision,targetName:target.name,targetSummary:targetSummary(target),trigger:request.trigger,state:expired?'expired':failure?'failed':'queued',requestSeq:seq,triggerKey,triggeredByUid:request.triggeredByUid,executionUid:task.executionUid,
-     requestedAt,scheduledAt:scheduled?o.scheduledAt:null,triggeredAt:scheduled?o.triggeredAt:null,nextScheduledAt:scheduled?o.nextScheduledAt:null,deadlineAt:options.deadlineAt,startedAt:null,finishedAt:expired||failure?options.now:null,...(failure&&!expired?{detail:failure}:{}),configurationKey:executionKey(task,target),previousRunId:null,recordOrigin:'native'};
+    const run={id:randomUUID(),taskId:task.id,kind:task.type,targetId:target.id,targetRevision:target.revision,targetName:target.name,targetSummary:targetSummary(target),trigger:request.trigger,state:expired?'expired':failure?(scheduled&&failure==='operation_busy'?'skipped':'failed'):'queued',requestSeq:seq,triggerKey,triggeredByUid:request.triggeredByUid,executionUid:task.executionUid,
+     requestedAt,scheduledAt:scheduled?o.scheduledAt:null,triggeredAt:scheduled?o.triggeredAt:null,nextScheduledAt:scheduled?o.nextScheduledAt:null,deadlineAt:options.deadlineAt,startedAt:null,finishedAt:expired||failure?options.now:null,...(failure&&!expired?{detail:failure}:{}),configurationKey:executionKey(task,target),previousRunId:null,recordOrigin:'native',...(task.type==='backup'?{retention:{policy:normalizeRetention(task.retention),state:'pending'}}:{})};
     const stopRunIds=[];
     if(run.state==='queued'){
      const existing=db().prepare("SELECT body FROM runs WHERE task_id=? AND state IN ('queued','running','stopping') ORDER BY request_seq").all(task.id).map(row=>JSON.parse(row.body));
@@ -99,9 +101,22 @@ export function createRunStore({db,access,transaction,taskRow,targetRow,taskVers
     }
     return save({...r,state:'running',startedAt:now});
    })),
+   checkpointBackup:(runId,checkpoint)=>access(()=>transaction(()=>{
+    const r=read(runId);if(r.state!=='running'||r.kind!=='backup'||!r.retention||!checkpoint||Object.keys(checkpoint).some(k=>!['snapshot','archive','finishedAt'].includes(k)))fail('invalid_run');
+    const backup={state:'succeeded',...checkpoint};
+    if(r.backup){if(JSON.stringify(r.backup)!==JSON.stringify(backup))fail('invalid_run');return r;}
+    if(clock()>=time(r.deadlineAt))fail('backup_checkpoint_expired',409);
+    return save({...r,backup,snapshot:checkpoint.snapshot,archive:checkpoint.archive});
+   })),
+   startRetention:(runId,startedAt)=>access(()=>transaction(()=>{
+    const r=read(runId);if(r.state!=='running'||!r.backup||r.retention?.state!=='pending'||r.retention.policy.mode!=='rules'||time(startedAt)>=time(r.deadlineAt))fail('invalid_run');
+    return save({...r,retention:{...r.retention,state:'running',startedAt}});
+   })),
    settleRun:(runId,{expectedStates,patch})=>access(()=>transaction(()=>{
     const r=read(runId);if(!Array.isArray(expectedStates)||!expectedStates.includes(r.state)||terminal.has(r.state))fail('run_state_changed',409);
-    if(!patch||Object.keys(patch).some(k=>!['state','finishedAt','detail','snapshot','archive','destination','shareId'].includes(k))||!terminal.has(patch.state)&&!(r.state==='running'&&patch.state==='stopping')||r.state==='queued'&&!['cancelled','expired','failed','skipped'].includes(patch.state))fail('invalid_run');
+    if(!patch||Object.keys(patch).some(k=>!['state','finishedAt','detail','snapshot','archive','destination','shareId','retention'].includes(k))||!terminal.has(patch.state)&&!(r.state==='running'&&patch.state==='stopping')||r.state==='queued'&&!['cancelled','expired','failed','skipped'].includes(patch.state))fail('invalid_run');
+    if(r.backup&&(terminal.has(patch.state)&&patch.state!=='succeeded'||patch.snapshot!==undefined&&patch.snapshot!==r.backup.snapshot||patch.archive!==undefined&&patch.archive!==r.backup.archive))fail('invalid_run');
+    if(patch.retention&&(JSON.stringify(patch.retention.policy)!==JSON.stringify(r.retention?.policy)||patch.retention.startedAt!==r.retention?.startedAt||!['succeeded','failed','uncertain','skipped'].includes(patch.retention.state)))fail('invalid_run');
     return save({...r,...patch});
    })),
    cancelQueued:options=>access(()=>transaction(()=>cancelQueuedSync(options))),

@@ -11,6 +11,8 @@ import {readLegacyState} from './proxmox-backup-migration.mjs';
 import {createRunStore} from './proxmox-backup-run-store.mjs';
 import {schema,writeRun} from './proxmox-backup-schema.mjs';
 import {upgradeStore,insertTask,normalizeLegacyTask,recoverRun,checkIntegrity} from './proxmox-backup-store-upgrade.mjs';
+import {normalizeRetention,terminalRetention} from './proxmox-backup-retention-policy.mjs';
+import {upgradeRetentionStore} from './proxmox-backup-retention-upgrade.mjs';
 const copy=x=>JSON.parse(JSON.stringify(x));
 
 export function createStateStore({stateDir,clock=Date.now,historyLimit=500,deferNativeRecovery=false}={}){
@@ -38,9 +40,11 @@ export function createStateStore({stateDir,clock=Date.now,historyLimit=500,defer
   function taskRow(id){const r=database.prepare('SELECT * FROM tasks WHERE id=?').get(id);if(!r)fail('task_not_found',404);
     const config=JSON.parse(r.config),execution=JSON.parse(r.execution),inputConfig={...config};
     if(r.type==='backup'){if(config.backupId!=='gui-'+r.id||config.archive!=='data.pxar')fail('storage_unavailable',503);delete inputConfig.backupId;delete inputConfig.archive;}
-    validateTask({name:r.name,type:r.type,targetId:r.target_id,config:inputConfig,execution});
+    const retention=r.type==='backup'?normalizeRetention(JSON.parse(r.retention)):undefined;
+    if(r.type==='restore'&&r.retention!==null)fail('storage_unavailable',503);
+    validateTask({name:r.name,type:r.type,targetId:r.target_id,config:inputConfig,execution,...(r.type==='backup'?{retention}:{})});
     if(r.execution_uid!==null&&(!Number.isSafeInteger(r.execution_uid)||r.execution_uid<0||r.execution_uid>0xfffffffe))fail('storage_unavailable',503);
-    return {id:r.id,name:r.name,type:r.type,targetId:r.target_id,config,schedule:r.schedule===null?null:parseSchedule(JSON.parse(r.schedule)),execution,executionUid:r.execution_uid,revision:r.revision,executionRevision:r.execution_revision,scheduleRevision:r.schedule_revision,scheduleCheckpoint:r.schedule_checkpoint===null?null:JSON.parse(r.schedule_checkpoint)};}
+    return {id:r.id,name:r.name,type:r.type,targetId:r.target_id,config,...(r.type==='backup'?{retention}:{}),schedule:r.schedule===null?null:parseSchedule(JSON.parse(r.schedule)),execution,executionUid:r.execution_uid,revision:r.revision,executionRevision:r.execution_revision,scheduleRevision:r.schedule_revision,scheduleCheckpoint:r.schedule_checkpoint===null?null:JSON.parse(r.schedule_checkpoint)};}
   function runRows(id){return database.prepare('SELECT body,record_origin FROM runs WHERE task_id=? ORDER BY COALESCE(requested_at,started_at) DESC,id DESC').all(id).map(r=>validateStoredRun(JSON.parse(r.body),{taskType:taskRow(id).type,legacy:r.record_origin==='legacy'}));}
   function publicTask(t,{canonical=false}={}){const a=targetRow(t.targetId),key=executionKey(t,a),runs=runRows(t.id),last=runs.find(r=>r.configurationKey===key),manual=runs.find(r=>r.kind==='backup'&&r.trigger==='manual'&&r.state==='succeeded'&&r.configurationKey===key);
     // Transitional read aliases for the v1 workflow/UI, never persisted as a second source.
@@ -64,6 +68,7 @@ export function createStateStore({stateDir,clock=Date.now,historyLimit=500,defer
       }
       if(input.state==='skipped')input.startedAt=null;
     }
+    if(!['queued','running','stopping'].includes(input.state)&&input.retention)input={...input,retention:terminalRetention(input,input.finishedAt)};
     const r=validateStoredRun(input,{taskType:task.type,legacy:migration});writeRun(database,r);
     if(!migration)database.prepare("UPDATE metadata SET value=max(value,?) WHERE key='run_sequence'").run(r.requestSeq);
     if(!migration)pruneRuns();
@@ -86,7 +91,7 @@ export function createStateStore({stateDir,clock=Date.now,historyLimit=500,defer
         try{
           const handle=await fs.open(temporary,constants.O_CREAT|constants.O_EXCL|constants.O_WRONLY|constants.O_NOFOLLOW,0o600);await handle.chmod(0o600);await handle.close();
           database=new DatabaseSync(temporary);pragmas(database);database.exec(schema);
-          transaction(()=>{for(const t of legacy.targets)putTarget(t);for(const t of legacy.tasks)putTask(t);for(const r of legacy.runs)putRun(r,{migration:true});checkIntegrity(database);database.exec('PRAGMA user_version=2');});
+          transaction(()=>{for(const t of legacy.targets)putTarget(t);for(const t of legacy.tasks)putTask(t);for(const r of legacy.runs)putRun(r,{migration:true});checkIntegrity(database);database.exec('PRAGMA user_version=3');});
           if(database.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||database.prepare('PRAGMA foreign_key_check').all().length)fail('storage_unavailable',503);
           database.close();database=undefined;
           const handle2=await fs.open(temporary,constants.O_RDONLY|constants.O_NOFOLLOW);await handle2.sync();await handle2.close();await checkDirectory();
@@ -99,7 +104,8 @@ export function createStateStore({stateDir,clock=Date.now,historyLimit=500,defer
       }
       fileIdentity=await fs.lstat(file);await checkFiles();database=new DatabaseSync(file);pragmas(database);
       await upgradeStore({database,stateDir:root,clock});
-      if(database.prepare('PRAGMA user_version').get().user_version!==2||database.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||database.prepare('PRAGMA foreign_key_check').all().length)fail('storage_unavailable',503);
+      await upgradeRetentionStore({database,stateDir:root});
+      if(database.prepare('PRAGMA user_version').get().user_version!==3||database.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||database.prepare('PRAGMA foreign_key_check').all().length)fail('storage_unavailable',503);
       if(database.prepare("SELECT value FROM metadata WHERE key='migration_pending'").get()?.value===1){
         for(const name of ['tasks.json','runs.json']){
           const source=join(root,name),backup=source+'.migrated',s=await fs.lstat(source).catch(e=>{if(e.code!=='ENOENT')throw e;});
@@ -140,16 +146,22 @@ export function createStateStore({stateDir,clock=Date.now,historyLimit=500,defer
     createTask:(body,{creatorUid=null}={})=>access(()=>transaction(()=>{if(database.prepare('SELECT count(*) AS n FROM tasks').get().n>=1000)fail('size_limit',413);
       if(creatorUid!==null&&(!Number.isSafeInteger(creatorUid)||creatorUid<0||creatorUid>0xfffffffe))fail('invalid_task');
       const input=validateTask(body),id=randomUUID(),typed=input.type?input:{name:input.name,type:'backup',targetId:input.targetId,config:{shareId:input.shareId,source:input.source},execution:{timeoutSeconds:1800,overlapPolicy:'skip'}};
-      const t={id,...typed,config:{...typed.config,...(typed.type==='backup'?{backupId:'gui-'+id,archive:'data.pxar'}:{})},revision:1,executionRevision:1,scheduleRevision:1,schedule:null,executionUid:creatorUid,scheduleCheckpoint:null};targetRow(t.targetId);putTask(t);return publicTask(t);})),
+      const t={id,...typed,...(typed.type==='backup'?{retention:normalizeRetention(typed.retention)}:{}),config:{...typed.config,...(typed.type==='backup'?{backupId:'gui-'+id,archive:'data.pxar'}:{})},revision:1,executionRevision:1,scheduleRevision:1,schedule:null,executionUid:creatorUid,scheduleCheckpoint:null};targetRow(t.targetId);putTask(t);return publicTask(t);})),
     updateTask:(id,body)=>access(()=>transaction(()=>{const old=taskRow(id);taskVersion(old,body.expectedRevision);
       const flat=!('type' in body)&&!('config' in body)&&old.type==='backup';
       const input=flat?validateTask(body):validateTask(body,{old});const t=flat?{name:input.name,type:'backup',targetId:input.targetId,config:{shareId:input.shareId,source:input.source},execution:old.execution}:input;
       const config={...t.config,...(t.type==='backup'?{backupId:old.config.backupId,archive:old.config.archive}:{})};targetRow(t.targetId);
       const changed=JSON.stringify(config)!==JSON.stringify(old.config)||t.targetId!==old.targetId||JSON.stringify(t.execution)!==JSON.stringify(old.execution);
-      database.prepare('UPDATE tasks SET name=?,config=?,target_id=?,execution=?,revision=revision+1,execution_revision=execution_revision+? WHERE id=?').run(t.name,JSON.stringify(config),t.targetId,JSON.stringify(t.execution),changed?1:0,id);
+      database.prepare('UPDATE tasks SET name=?,config=?,target_id=?,execution=?,retention=?,revision=revision+1,execution_revision=execution_revision+? WHERE id=?').run(t.name,JSON.stringify(config),t.targetId,JSON.stringify(t.execution),t.type==='backup'?JSON.stringify(normalizeRetention(t.retention??old.retention)):null,changed?1:0,id);
       if(changed)runStore.cancelQueuedSync({taskId:id});
       return publicTask(taskRow(id));})),
     resolveTask:(id,options)=>access(()=>{const t=taskRow(id),a=targetRow(t.targetId,true);if(typeof a.secret!=='string'&&!options?.allowMissingCredential)fail('credential_missing',409);return {task:publicTask(t,options),target:publicTarget(a),secret:a.secret??null,configurationKey:executionKey(t,a)};}),
+    saveRetention:(id,policy,expectedRevision)=>access(()=>transaction(()=>{
+      const old=taskRow(id);taskVersion(old,expectedRevision);if(old.type!=='backup')fail('invalid_retention');
+      const retention=normalizeRetention(policy);
+      database.prepare('UPDATE tasks SET retention=?,revision=revision+1 WHERE id=?').run(JSON.stringify(retention),id);
+      return publicTask(taskRow(id));
+    })),
     deleteTask:(id,revision)=>access(()=>transaction(()=>{const t=taskRow(id);taskVersion(t,revision);if(runRows(id).some(r=>['queued','running','stopping'].includes(r.state)))fail('operation_busy',409);database.prepare('DELETE FROM tasks WHERE id=?').run(id);return {deleted:true};})),
     listRuns:id=>access(()=>{taskRow(id);return runRows(id);}),
     upsertRun:run=>access(()=>transaction(()=>putRun(run))),

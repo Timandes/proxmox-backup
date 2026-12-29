@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {safeDetail} from './proxmox-backup-errors.mjs';
 import {fail} from './proxmox-backup-model.mjs';
@@ -20,8 +21,9 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    await store.recoverNativeRuns();
   })();
  }
- const remaining=e=>Math.min(Date.parse(e.run.deadlineAt)-now(),e.duration-(monotonicNow()-e.acceptedMono));
+ const remaining=e=>Math.min(Date.parse(e.run.deadlineAt)-now(),e.duration-(monotonicNow()-e.acceptedMono),e.pruneDeadline===undefined?Infinity:e.pruneDeadline-monotonicNow());
  async function settle(e,patch){
+  if(e.run.backup){patch={...patch,state:'succeeded'};delete patch.detail;}
   try{await store.settleRun(e.run.id,{expectedStates:['queued','running','stopping'],patch:{...patch,finishedAt:new Date(Math.max(now(),Date.parse(e.run.startedAt??e.run.requestedAt))).toISOString()}});}
   catch(error){if(error.code!=='run_state_changed')throw error;}
   clear(e.timer);entries.delete(e.run.id);if(resources.get(e.resource)===e.run.id)resources.delete(e.resource);
@@ -32,8 +34,10 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   e.timer=later(()=>arm(e),Math.min(left,2147483647));
  }
  function requestStop(e,state,detail){
-  if(e.provenExit)return;
   e.decision??={state,detail};
+  // A completed OS group still owes the serialized business decision. A
+  // previously accepted replace/stop must not be lost behind its exit proof.
+  if(e.provenExit)return;
   e.controller.abort();
   if(e.phase==='queued'||e.phase==='claiming')return;
   void store.settleRun(e.run.id,{expectedStates:['running'],patch:{state:'stopping'}}).catch(error=>{if(error.code!=='run_state_changed')backgroundError??='storage_unavailable';});
@@ -56,18 +60,58 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
  }
  async function completed(e,outcome){
   if(!entries.has(e.run.id))return;
-  decideOutcome(e,outcome);
-  await settle(e,e.decision);await pump();
+  // Timers can be delayed by the event loop or admission transactions.
+  if(['backup','prune'].includes(e.plan.taskType)&&!(remaining(e)>0))e.decision??={state:'timed_out',detail:'cli_timeout'};
+  if(e.plan.taskType==='backup'&&!e.observedBackup&&outcome.state==='succeeded'&&outcome.result?.snapshot&&!e.decision&&remaining(e)>0)e.observedBackup={snapshot:outcome.result.snapshot,archive:outcome.result.archive,finishedAt:iso()};
+  if(e.plan.taskType==='backup'&&e.observedBackup){
+   // The worker verified the snapshot/archive and the supervisor proved exit.
+   // No mutation is allowed until this separate durable checkpoint commits.
+   try{e.run=await store.checkpointBackup(e.run.id,e.observedBackup);}
+   catch(error){
+    if(error.code==='backup_checkpoint_expired'){e.observedBackup=undefined;e.decision??={state:'timed_out',detail:'cli_timeout'};await settle(e,e.decision);await pump();return;}
+    e.checkpointInterrupted=true;throw error;
+   }
+   if(e.run.retention.policy.mode==='rules'){
+    if(closed||e.checkpointInterrupted||!(remaining(e)>0)){
+     await settle(e,{state:'succeeded',retention:{...e.run.retention,state:'skipped',reason:closed||e.checkpointInterrupted?'operation_interrupted':'budget_exhausted',finishedAt:iso()}});await pump();return;
+    }
+    try{e.run=await store.startRetention(e.run.id,iso());}
+    catch(error){
+     // An acknowledged checkpoint survives failure to prepare the next stage.
+     // Re-read in case intent committed but acknowledgement was lost.
+     e.run=await store.getRun(e.run.taskId,e.run.id);
+     const started=e.run.retention.state==='running';
+     await settle(e,{state:'succeeded',retention:{...e.run.retention,state:started?'uncertain':'skipped',detail:'operation_interrupted',...(started?{}:{reason:'operation_interrupted'}),finishedAt:iso()}});await pump();return;
+    }
+    e.plan={...e.plan,taskType:'prune',parentRunId:e.run.id,runId:randomUUID(),backupId:e.plan.config.backupId,connection:e.plan.targetConnection,policy:e.run.retention.policy};
+    e.handle=undefined;e.provenExit=false;e.terminating=false;e.pruneDeadline=monotonicNow()+Math.min(300000,remaining(e));
+    arm(e);background(launch(e),true);return;
+   }
+  }
+  if(e.run.backup&&e.plan.taskType==='prune'){
+   const detail=e.decision?.detail??outcome.detail;
+   const ok=!e.decision&&outcome.state==='succeeded';
+   const definite=['cli_auth_failed','cli_permission_denied','cli_lock_failed','snapshot_protected','snapshot_not_found','cli_unavailable','credential_missing'].includes(detail);
+   const retention={...e.run.retention,state:ok?'succeeded':definite?'failed':'uncertain',finishedAt:iso(),...(ok&&outcome.result?.summary?{summary:outcome.result.summary}:{}),...(!ok?{detail:safeDetail(detail??'prune_uncertain')}:{})};
+   await settle(e,{state:'succeeded',retention});
+  }else{decideOutcome(e,outcome);await settle(e,e.decision);}
+  await pump();
  }
  async function launch(e){
   e.phase='launching';resources.set(e.resource,e.run.id);
   try{
    const handle=await processes.launch({...e.plan,remainingMs:remaining(e)},{signal:e.controller.signal,remainingMs:()=>remaining(e)});e.handle=handle;e.phase='running';
    if(e.decision)requestStop(e,e.decision.state,e.decision.detail);
-   // Neither failed stop nor a rejected result is proof of OS exit.
-   background(Promise.all([handle.result,handle.exited]).then(([outcome])=>{e.provenExit=true;decideOutcome(e,outcome);return serial(()=>completed(e,outcome));},()=>{requestStop(e,'failed','operation_interrupted');}));
+   // A rejected result is not proof of exit. Observe both independently so a
+   // lost callback with proven exit still gets an uncertain terminal result.
+   background(Promise.allSettled([handle.result,handle.exited]).then(([result,exit])=>{
+    if(exit.status!=='fulfilled'){requestStop(e,'failed','operation_interrupted');return;}
+    e.provenExit=true;
+    const outcome=result.status==='fulfilled'?result.value:{state:'failed',detail:'operation_interrupted'};
+    return serial(()=>completed(e,outcome));
+   }));
   }catch(error){
-   if(error.exited===true)await serial(()=>completed(e,{state:'failed',detail:safeDetail(error.code)}));
+   if(error.exited===true){e.provenExit=true;await serial(()=>completed(e,{state:'failed',detail:safeDetail(error.code)}));}
    else requestStop(e,'failed','operation_interrupted');
   }
  }
@@ -100,7 +144,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
   if(typeof secret!=='string')return {failureDetail:'credential_missing'};
   const targetConnection=Object.fromEntries(['host','port','datastore','namespace','authMethod','tokenId','username','fingerprint'].filter(k=>target[k]!==undefined).map(k=>[k,target[k]]));
   let resource;
-  if(task.type==='backup'){await shares.resolve(uid,task.config.shareId,'read');resource=JSON.stringify(['backup',target.host.toLowerCase(),target.port,target.datastore,target.namespace??'','host',task.config.backupId]);}
+  if(task.type==='backup'){await shares.resolve(uid,task.config.shareId,'read');resource='backup:'+snapshotGroupResource(target,task.config.backupId);}
   else{
    const grant=await shares.resolve(uid,task.config.destinationShareId,'write');
    resource=JSON.stringify(['restore',resolve(join(grant.path,task.config.destination))]);
@@ -128,8 +172,15 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
    return serial(async()=>{
    if(closed)fail('workflow_unavailable',503);
    if(backgroundError)fail('storage_unavailable',503);
-   if(mutations.has(remoteResource))fail('operation_busy',409);
-   const admission=await store.admitRun(request,{now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
+   if(mutations.has(remoteResource)&&request.trigger==='manual')fail('operation_busy',409);
+   // Evaluated synchronously in the admission transaction against the actual
+   // policy being frozen, so policy-only edits cannot race group exclusion.
+   const groupBusy=accepted=>{
+    const retention=accepted.type==='backup'&&accepted.retention?.mode==='rules';
+    if(mutations.has(remoteResource)){if(!retention)fail('operation_busy',409);return true;}
+    return [...entries.values()].some(e=>e.run.taskId!==task.id&&e.remoteResource===remoteResource&&((accepted.type==='backup'&&accepted.retention?.mode==='rules')||e.exclusive));
+   };
+   const admission=await store.admitRun(request,{groupBusy,now:iso(),requestedAt:new Date(received).toISOString(),expired:monotonicNow()-acceptedMono>=deadline-received,deadlineAt:new Date(deadline).toISOString(),executionUid:uid,configurationKey:resolved.configurationKey,...(prepared.failureDetail?{failureDetail:prepared.failureDetail}:{})});
    const run=admission.run;
    if(admission.duplicate||run.state!=='queued')return run;
    // Re-resolve after the one-time binding; the pre-bind snapshot is stale.
@@ -142,7 +193,7 @@ export function createExecutor({store,cronAdapter,processes,shares,clock=Date.no
     prepared.plan.config=structuredClone(bound.task.config);
    }
    prepared.plan.configurationKey=run.configurationKey;prepared.plan.executionUid=run.executionUid;
-   const e={run,plan:{...prepared.plan,runId:run.id},resource:prepared.resource,remoteResource,phase:'queued',controller:new AbortController(),acceptedMono,duration:Math.max(0,deadline-received)};
+   const e={run,plan:{...prepared.plan,runId:run.id},resource:prepared.resource,remoteResource,exclusive:run.retention?.policy.mode==='rules',phase:'queued',controller:new AbortController(),acceptedMono,duration:Math.max(0,deadline-received)};
    entries.set(run.id,e);arm(e);
    for(const id of admission.stopRunIds){const old=entries.get(id);if(old)requestStop(old,'cancelled','operation_interrupted');}
    // Receipt never waits for launching, capacity, predecessor exit or outcome.
