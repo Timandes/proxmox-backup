@@ -26,6 +26,14 @@ async function execute(plan,options,dryRun){
  // CLI 4.0.11 forwards max-depth to the single-group endpoint, where it
  // is rejected. This endpoint is intrinsically non-recursive.
  const args=['prune','host/'+plan.backupId,'--repository',c.repository,...(c.namespace?['--ns',c.namespace]:[]),...retentionArguments(policy),...(dryRun?['--dry-run','true']:[]),'--output-format','json'];
+ if(dryRun){
+  // PBS prune returns ENOENT for a group that has never been backed up (or
+  // no longer exists). An authoritative empty listing is a valid empty
+  // preview; never infer emptiness from an error or skip a mutating prune.
+  const rows=await runCli(plan.runtime.cliPath,['snapshot','list','host/'+plan.backupId,'--repository',c.repository,...(c.namespace?['--ns',c.namespace]:[]),'--output-format','json'],c,{...options,credential:c.secret,json:true,tempDir:plan.runtime.workRoot});
+  const current=resultOf(rows.map(row=>({...row,keep:true})),plan.backupId,c.namespace??'');
+  if(current.rows.length===0)return current;
+ }
  let acknowledged=false;
  try{
   const rows=await runCli(plan.runtime.cliPath,args,c,{...options,credential:c.secret,json:true,tempDir:plan.runtime.workRoot});

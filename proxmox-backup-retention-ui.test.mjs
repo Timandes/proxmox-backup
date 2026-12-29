@@ -50,3 +50,7 @@ test('already displayed preview disappears on new task revision while draft and 
  await dom.rerender({...props,task:{...task,expectedRevision:'b'.repeat(64)}});assert.equal(!!dom.container.querySelector('[aria-label="清理预览"]'),false);assert.equal(dom.container.querySelector('[name="keepLast"]').value,'3');assert.match(dom.container.textContent,/任务配置已变化/);await dom.submit(dom.container.querySelector('form'));assert.equal(saved.version,task.expectedRevision);
  }finally{await dom.close();}
 });
+test('empty remote snapshot preview explicitly explains zero counts',async()=>{
+ const dom=await mount(subject.RetentionForm,{task:{...task,retention:{mode:'rules',keepLast:2}},onPreview:async()=>({rows:[],summary:{kept:0,removed:0,protected:0}})});
+ try{await dom.click(button(dom,'预览清理'));assert.match(dom.container.textContent,/当前任务在此目标下暂无远端快照/);assert.match(dom.container.textContent,/预计保留 0，预计移除 0/);}finally{await dom.close();}
+});

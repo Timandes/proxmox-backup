@@ -13,7 +13,7 @@ const d=${JSON.stringify(dir)},a=process.argv.slice(2);if(a.includes('--max-dept
 if(a[0]==='prune')fs.writeFileSync(d+'/args',JSON.stringify(a));if(a[0]==='prune'&&!a.includes('--dry-run'))fs.writeFileSync(d+'/submitted','yes');
 if(a[0]==='snapshot'&&fs.existsSync(d+'/after-error')){console.error('permission check failed');process.exit(1);}
 if(fs.existsSync(d+'/error')){console.error(fs.readFileSync(d+'/error','utf8'));process.exit(1);}
-const text=fs.readFileSync(d+'/rows','utf8');console.log(text);
+const text=fs.readFileSync(d+'/rows','utf8');if(a[0]==='prune'&&text==='[]'){console.error('Error: ENOENT: No such file or directory');process.exit(255);}console.log(text);
 if(a[0]==='prune'&&!a.includes('--dry-run')&&!fs.existsSync(d+'/partial')){try{const rows=JSON.parse(text);if(Array.isArray(rows))fs.writeFileSync(d+'/rows',JSON.stringify(rows.filter(r=>r.keep)));}catch{}}
 `,{mode:0o700});
  return {dir,plan:{backupId,policy:{mode:'rules',keepLast:2},connection:{host:'backup.example.test',port:8007,datastore:'main',namespace:'lab/source',authMethod:'password',username:'tester@pbs'},credential:'synthetic-private',runtime:{cliPath,workRoot:dir}},options:{remainingMs:()=>5000}};
@@ -46,4 +46,14 @@ test('native success with a failed removal is reconciled as uncertain without re
 });
 test('post-prune verification failure cannot be mistaken for an explicit prune rejection',async t=>{
  const f=await fixture(t);await writeFile(f.dir+'/after-error','yes');await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code:'prune_uncertain'});
+});
+test('preview of a missing or empty remote group returns an empty result without prune',async t=>{
+ for(const namespace of ['', 'lab/source']){
+  const f=await fixture(t,[]);f.plan.connection.namespace=namespace;
+  assert.deepEqual(await subject.previewRetention(f.plan,f.options),{rows:[],summary:{kept:0,removed:0,protected:0}});
+  await assert.rejects(access(f.dir+'/args'));await assert.rejects(access(f.dir+'/submitted'));
+ }
+});
+test('mutating prune must not hide a group disappearing after successful backup',async t=>{
+ const f=await fixture(t,[]);await assert.rejects(subject.pruneBackupGroup(f.plan,f.options),{code:'prune_uncertain'});
 });
